@@ -1,11 +1,26 @@
-import {Component, OnDestroy, OnInit, inject, signal} from '@angular/core';
+import {
+  Component,
+  OnDestroy,
+  OnInit,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import {Router} from '@angular/router';
+import {
+  DeviceCoordinates,
+  GeolocalizacaoService,
+  GeolocationErrorCode,
+  GeolocationOutcome,
+} from '../../core/services/geolocalizacao.service';
 import {SidebarComponent} from '../../shared/components/sidebar/sidebar.component';
 
 export interface CurrentLocationInfo {
   label: string;
   coordsText: string;
-  status: 'loading' | 'located' | 'fallback';
+  status: 'loading' | 'located' | 'error';
+  coordinates: DeviceCoordinates | null;
+  errorMessage: string | null;
 }
 
 export interface OccurrencePhotoPreview {
@@ -17,9 +32,28 @@ export interface OccurrenceDraft {
   titulo: string;
   categoria: string;
   descricao: string;
-  localizacao: string;
+  localizacao: {latitude: number; longitude: number};
   photoName?: string;
 }
+
+const LOCATION_ERROR_MESSAGES: Record<GeolocationErrorCode, string> = {
+  PERMISSION_DENIED:
+    'Permissão de localização negada. Autorize o acesso nas configurações do navegador e tente novamente.',
+  POSITION_UNAVAILABLE:
+    'Não foi possível obter sua localização agora. Verifique o GPS ou a conexão e tente novamente.',
+  TIMEOUT: 'A obtenção da localização demorou demais. Tente novamente.',
+  UNSUPPORTED: 'Seu navegador não oferece suporte à geolocalização.',
+  INVALID_COORDINATES:
+    'O dispositivo retornou coordenadas inválidas. Tente novamente.',
+};
+
+const LOADING_LOCATION: CurrentLocationInfo = Object.freeze({
+  label: 'Obtendo localização',
+  coordsText: 'Capturando coordenadas do dispositivo...',
+  status: 'loading',
+  coordinates: null,
+  errorMessage: null,
+});
 
 @Component({
   selector: 'app-registrar-ocorrencia-page',
@@ -97,26 +131,44 @@ export interface OccurrenceDraft {
             <!-- Banner da Localização Atual -->
             <div
               class="bg-emerald-50/70 border border-emerald-200/80 rounded-2xl p-4 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              aria-live="polite"
+              [attr.aria-busy]="location().status === 'loading'"
             >
               <div class="flex items-start gap-3">
                 <span class="text-base mt-0.5" aria-hidden="true">📍</span>
                 <div>
                   <p class="text-xs font-bold text-emerald-950">
-                    Localização atual: {{ location().label }}
+                    {{ location().label }}
                   </p>
-                  <p class="text-[11px] text-emerald-800 mt-0.5">
-                    {{ location().coordsText }}
-                  </p>
+                  @if (location().status === 'error') {
+                    <p class="text-[11px] text-rose-700 mt-0.5">
+                      {{ location().errorMessage }}
+                    </p>
+                  } @else {
+                    <p class="text-[11px] text-emerald-800 mt-0.5">
+                      {{ location().coordsText }}
+                    </p>
+                  }
                 </div>
               </div>
 
-              <button
-                type="button"
-                (click)="detectCurrentLocation()"
-                class="text-xs font-semibold text-emerald-800 hover:text-emerald-950 underline-offset-2 hover:underline cursor-pointer shrink-0"
-              >
-                Atualizar localização
-              </button>
+              @if (location().status === 'error') {
+                <button
+                  type="button"
+                  (click)="capturarLocalizacao()"
+                  class="text-xs font-semibold text-rose-700 hover:text-rose-900 underline-offset-2 hover:underline cursor-pointer shrink-0"
+                >
+                  Tentar novamente
+                </button>
+              } @else if (location().status === 'located') {
+                <button
+                  type="button"
+                  (click)="capturarLocalizacao()"
+                  class="text-xs font-semibold text-emerald-800 hover:text-emerald-950 underline-offset-2 hover:underline cursor-pointer shrink-0"
+                >
+                  Atualizar localização
+                </button>
+              }
             </div>
 
             <!-- Formulário de Registro -->
@@ -256,7 +308,8 @@ export interface OccurrenceDraft {
 
                 <button
                   type="submit"
-                  class="bg-emerald-800 hover:bg-emerald-900 text-white font-semibold px-5 py-2.5 rounded-lg text-sm transition cursor-pointer"
+                  [disabled]="!localizacaoCapturada()"
+                  class="bg-emerald-800 hover:bg-emerald-900 disabled:hover:bg-emerald-800 text-white font-semibold px-5 py-2.5 rounded-lg text-sm transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   Confirmar
                 </button>
@@ -320,7 +373,9 @@ export interface OccurrenceDraft {
                   class="text-[11px] font-semibold text-gray-400 uppercase block"
                   >Localização atual</span
                 >
-                <p class="font-medium text-slate-800">{{ location().label }}</p>
+                <p class="font-medium text-slate-800">
+                  {{ location().coordsText }}
+                </p>
               </div>
             </div>
 
@@ -384,63 +439,65 @@ export interface OccurrenceDraft {
 })
 export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
   private router = inject(Router);
+  private geolocalizacao = inject(GeolocalizacaoService);
 
   titulo = signal('');
   categoria = signal('Calçadas e vias');
   descricao = signal('');
   photo = signal<OccurrencePhotoPreview | null>(null);
   showConfirmModal = signal(false);
+  // Costura de integração para a HU01.4, que enviará o registro ao backend.
+  registroConfirmado = signal<OccurrenceDraft | null>(null);
 
-  location = signal<CurrentLocationInfo>({
-    label: 'Brasília, DF',
-    coordsText: 'Obtendo localização atual...',
-    status: 'loading',
-  });
+  location = signal<CurrentLocationInfo>(LOADING_LOCATION);
+  localizacaoCapturada = computed(() => this.location().status === 'located');
+
+  private locationRequestId = 0;
+  private isDestroyed = false;
 
   ngOnInit() {
-    this.detectCurrentLocation();
+    void this.capturarLocalizacao();
   }
 
   ngOnDestroy() {
+    this.isDestroyed = true;
     this.revokeCurrentPhotoUrl();
   }
 
-  detectCurrentLocation() {
-    this.location.set({
-      label: 'Brasília, DF',
-      coordsText: 'Capturando localização atual...',
-      status: 'loading',
-    });
+  async capturarLocalizacao(): Promise<void> {
+    const requestId = ++this.locationRequestId;
+    this.location.set(LOADING_LOCATION);
 
-    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+    let outcome: GeolocationOutcome;
+    try {
+      outcome = await this.geolocalizacao.obterLocalizacaoAtual();
+    } catch {
+      outcome = {ok: false, code: 'POSITION_UNAVAILABLE'};
+    }
+
+    if (this.isDestroyed || requestId !== this.locationRequestId) {
+      return;
+    }
+
+    if (!outcome.ok) {
       this.location.set({
-        label: 'Brasília, DF',
-        coordsText: 'Localização padrão (Brasília, DF)',
-        status: 'fallback',
+        label: 'Localização indisponível',
+        coordsText: '',
+        status: 'error',
+        coordinates: null,
+        errorMessage: LOCATION_ERROR_MESSAGES[outcome.code],
       });
       return;
     }
 
-    navigator.geolocation.getCurrentPosition(
-      pos => {
-        const lat = pos.coords.latitude.toFixed(5);
-        const lng = pos.coords.longitude.toFixed(5);
-        this.location.set({
-          label: 'Localização atual (Brasília, DF)',
-          coordsText: `Lat ${lat}, Lng ${lng}`,
-          status: 'located',
-        });
-      },
-      () => {
-        this.location.set({
-          label: 'Brasília, DF',
-          coordsText:
-            'Permissão não concedida · Usando localização padrão (Brasília, DF)',
-          status: 'fallback',
-        });
-      },
-      {enableHighAccuracy: true, timeout: 8000},
-    );
+    const {latitude, longitude} = outcome.coordinates;
+    this.location.set({
+      label: 'Localização atual',
+      coordsText: `Lat ${latitude.toFixed(5)}, Lng ${longitude.toFixed(5)}`,
+      status: 'located',
+      coordinates: outcome.coordinates,
+      errorMessage: null,
+    });
   }
 
   onPhotoSelected(event: Event) {
@@ -467,6 +524,9 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
 
   openConfirmModal(event: Event) {
     event.preventDefault();
+    if (!this.localizacaoCapturada()) {
+      return;
+    }
     this.showConfirmModal.set(true);
   }
 
@@ -475,15 +535,23 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
   }
 
   confirmRegistration() {
+    const coordinates = this.location().coordinates;
+    if (!coordinates) {
+      return;
+    }
+
     const payload: OccurrenceDraft = {
       titulo: this.titulo(),
       categoria: this.categoria(),
       descricao: this.descricao(),
-      localizacao: `${this.location().label} (${this.location().coordsText})`,
+      localizacao: {
+        latitude: coordinates.latitude,
+        longitude: coordinates.longitude,
+      },
       photoName: this.photo()?.fileName,
     };
 
-    console.log('Ocorrência confirmada:', payload);
+    this.registroConfirmado.set(payload);
     this.showConfirmModal.set(false);
     void this.router.navigate(['/acompanhamentos']);
   }
