@@ -1,0 +1,234 @@
+import {ComponentFixture, TestBed} from '@angular/core/testing';
+import {provideRouter, Router} from '@angular/router';
+import {
+  GeolocalizacaoService,
+  GeolocationOutcome,
+} from '../../core/services/geolocalizacao.service';
+import {RegistrarOcorrenciaPageComponent} from './registrar-ocorrencia.component';
+
+describe('RegistrarOcorrenciaPageComponent', () => {
+  let fixture: ComponentFixture<RegistrarOcorrenciaPageComponent>;
+  let component: RegistrarOcorrenciaPageComponent;
+  let router: Router;
+  const geolocalizacao = {obterLocalizacaoAtual: vi.fn()};
+
+  const located: GeolocationOutcome = {
+    ok: true,
+    coordinates: {latitude: -15.7939, longitude: -47.8828, accuracy: 8},
+  };
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    geolocalizacao.obterLocalizacaoAtual.mockResolvedValue(located);
+
+    await TestBed.configureTestingModule({
+      imports: [RegistrarOcorrenciaPageComponent],
+      providers: [
+        provideRouter([]),
+        {provide: GeolocalizacaoService, useValue: geolocalizacao},
+      ],
+    }).compileComponents();
+
+    router = TestBed.inject(Router);
+    vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    fixture = TestBed.createComponent(RegistrarOcorrenciaPageComponent);
+    component = fixture.componentInstance;
+  });
+
+  async function render() {
+    fixture.detectChanges();
+    await Promise.resolve();
+    fixture.detectChanges();
+  }
+
+  function element(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function findButton(label: string): HTMLButtonElement | undefined {
+    return Array.from(element().querySelectorAll('button')).find(button =>
+      button.textContent?.includes(label),
+    );
+  }
+
+  function submitButton(): HTMLButtonElement {
+    const button = element().querySelector('button[type="submit"]');
+    if (!button) {
+      throw new Error('Botão de confirmação não encontrado');
+    }
+    return button as HTMLButtonElement;
+  }
+
+  it('captura a localização ao abrir e libera a confirmação', async () => {
+    await render();
+
+    expect(geolocalizacao.obterLocalizacaoAtual).toHaveBeenCalledTimes(1);
+    expect(component.location().status).toBe('located');
+    expect(component.location().coordsText).toContain('-15.79390');
+    expect(submitButton().disabled).toBe(false);
+  });
+
+  it('mantém a confirmação bloqueada enquanto captura', async () => {
+    let resolveOutcome!: (outcome: GeolocationOutcome) => void;
+    geolocalizacao.obterLocalizacaoAtual.mockReturnValue(
+      new Promise(resolve => {
+        resolveOutcome = resolve;
+      }),
+    );
+
+    fixture.detectChanges();
+
+    expect(component.location().status).toBe('loading');
+    expect(submitButton().disabled).toBe(true);
+    expect(findButton('Tentar novamente')).toBeUndefined();
+
+    resolveOutcome(located);
+    await Promise.resolve();
+    fixture.detectChanges();
+
+    expect(component.location().status).toBe('located');
+    expect(submitButton().disabled).toBe(false);
+  });
+
+  it.each([
+    ['PERMISSION_DENIED', 'negada'],
+    ['POSITION_UNAVAILABLE', 'GPS'],
+    ['TIMEOUT', 'demorou'],
+    ['UNSUPPORTED', 'suporte'],
+    ['INVALID_COORDINATES', 'inválidas'],
+  ] as const)('mostra a mensagem do erro %s', async (code, fragment) => {
+    geolocalizacao.obterLocalizacaoAtual.mockResolvedValue({ok: false, code});
+
+    await render();
+
+    expect(component.location().status).toBe('error');
+    expect(component.location().errorMessage).toContain(fragment);
+    expect(submitButton().disabled).toBe(true);
+  });
+
+  it('bloqueia a confirmação quando a permissão é negada', async () => {
+    geolocalizacao.obterLocalizacaoAtual.mockResolvedValue({
+      ok: false,
+      code: 'PERMISSION_DENIED',
+    });
+
+    await render();
+
+    expect(findButton('Tentar novamente')).toBeTruthy();
+    expect(element().textContent).toContain('Permissão de localização negada');
+
+    component.openConfirmModal(new Event('submit'));
+    expect(component.showConfirmModal()).toBe(false);
+  });
+
+  it('trata rejeição inesperada do serviço sem travar a tela', async () => {
+    geolocalizacao.obterLocalizacaoAtual.mockRejectedValue(
+      new Error('unexpected'),
+    );
+
+    await render();
+
+    expect(component.location().status).toBe('error');
+    expect(submitButton().disabled).toBe(true);
+    expect(findButton('Tentar novamente')).toBeTruthy();
+  });
+
+  it('permite tentar novamente após uma falha', async () => {
+    geolocalizacao.obterLocalizacaoAtual.mockResolvedValueOnce({
+      ok: false,
+      code: 'TIMEOUT',
+    });
+
+    await render();
+    expect(component.location().status).toBe('error');
+
+    findButton('Tentar novamente')?.click();
+    await Promise.resolve();
+    fixture.detectChanges();
+
+    expect(geolocalizacao.obterLocalizacaoAtual).toHaveBeenCalledTimes(2);
+    expect(component.location().status).toBe('located');
+    expect(submitButton().disabled).toBe(false);
+  });
+
+  it('volta a bloquear quando a atualização falha', async () => {
+    await render();
+    expect(submitButton().disabled).toBe(false);
+
+    geolocalizacao.obterLocalizacaoAtual.mockResolvedValueOnce({
+      ok: false,
+      code: 'POSITION_UNAVAILABLE',
+    });
+    findButton('Atualizar localização')?.click();
+    await Promise.resolve();
+    fixture.detectChanges();
+
+    expect(component.location().status).toBe('error');
+    expect(submitButton().disabled).toBe(true);
+  });
+
+  it('mostra as coordenadas na revisão e confirma o registro', async () => {
+    await render();
+
+    component.openConfirmModal(new Event('submit'));
+    fixture.detectChanges();
+    expect(component.showConfirmModal()).toBe(true);
+    expect(element().querySelector('[role="dialog"]')?.textContent).toContain(
+      'Lat -15.79390',
+    );
+
+    component.confirmRegistration();
+
+    expect(component.registroConfirmado()).toEqual(
+      expect.objectContaining({
+        localizacao: {latitude: -15.7939, longitude: -47.8828},
+      }),
+    );
+    expect(router.navigate).toHaveBeenCalledWith(['/acompanhamentos']);
+    expect(component.showConfirmModal()).toBe(false);
+  });
+
+  it('descarta uma captura antiga que resolve depois da nova', async () => {
+    let resolveFirst!: (outcome: GeolocationOutcome) => void;
+    let resolveSecond!: (outcome: GeolocationOutcome) => void;
+    geolocalizacao.obterLocalizacaoAtual
+      .mockReturnValueOnce(
+        new Promise(resolve => {
+          resolveFirst = resolve;
+        }),
+      )
+      .mockReturnValueOnce(
+        new Promise(resolve => {
+          resolveSecond = resolve;
+        }),
+      );
+
+    fixture.detectChanges();
+    void component.capturarLocalizacao();
+
+    const newest = {latitude: -22.9068, longitude: -43.1729, accuracy: 5};
+    resolveSecond({ok: true, coordinates: newest});
+    await Promise.resolve();
+    fixture.detectChanges();
+    expect(component.location().coordinates).toEqual(newest);
+
+    resolveFirst(located);
+    await Promise.resolve();
+    fixture.detectChanges();
+    expect(component.location().coordinates).toEqual(newest);
+  });
+
+  it('não confirma o registro sem coordenadas', async () => {
+    geolocalizacao.obterLocalizacaoAtual.mockResolvedValue({
+      ok: false,
+      code: 'PERMISSION_DENIED',
+    });
+    await render();
+
+    component.confirmRegistration();
+
+    expect(component.registroConfirmado()).toBeNull();
+    expect(router.navigate).not.toHaveBeenCalled();
+  });
+});
