@@ -410,5 +410,17 @@ describe('RegistrarOcorrenciaPageComponent', () => {
       component.openConfirmModal(new Event('submit'));
       expect(component.showConfirmModal()).toBe(false);
     });
+
+    it('bloqueia a confirmação quando a região não é atendida', async () => {
+      regioes.verifyCoordinates.mockReturnValue(of(blockedVerification));
+
+      fixture.detectChanges();
+      await settle();
+
+      expect(component.regionCheck().status).toBe('blocked');
+      expect(submitButton().disabled).toBe(true);
+      component.openConfirmModal(new Event('submit'));
+      expect(component.showConfirmModal()).toBe(false);
+    });
   });
 });
