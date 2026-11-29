@@ -1,63 +1,86 @@
-import {Component, input} from '@angular/core';
-import {OccurrenceDetail} from '../../../../core/services/ocorrencias-api.service';
+import {Component, computed, input} from '@angular/core';
+import {
+  OCCURRENCE_STATUS_LABEL,
+  OccurrenceDetail,
+} from '../../occurrences.service';
 
 @Component({
   selector: 'app-occurrence-detail',
   template: `
+    @let occurrence = ocorrencia();
     <div
-      class="bg-white p-5 rounded-xl border border-gray-200 shadow-sm flex flex-col h-full overflow-y-auto"
+      class="flex h-full flex-col justify-between overflow-y-auto rounded-xl border border-gray-200 bg-white p-5 shadow-sm"
     >
-      <div class="flex justify-between items-start mb-4">
-        <span class="text-xs font-bold text-gray-400 uppercase tracking-wider"
-          >Ocorrência #{{ ocorrencia().id }}</span
-        >
-        <span
-          class="text-xs bg-amber-50 text-amber-700 font-medium px-2.5 py-1 rounded-full"
-        >
-          {{ ocorrencia().status === 'PENDING' ? 'Pendente' : 'Concluída' }}
-        </span>
+      <div>
+        <div class="mb-6 flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-xl font-bold text-slate-900">
+            Ocorrência #{{ occurrence.id }}
+          </h2>
+          <span
+            class="rounded-full px-2.5 py-1 text-xs font-medium"
+            [class.bg-amber-50]="occurrence.status === 'PENDING'"
+            [class.text-amber-800]="occurrence.status === 'PENDING'"
+            [class.bg-emerald-50]="occurrence.status === 'CONCLUDED'"
+            [class.text-emerald-800]="occurrence.status === 'CONCLUDED'"
+          >
+            {{ statusLabel() }}
+          </span>
+        </div>
+
+        <dl>
+          <div class="mb-6">
+            <dt class="mb-1 text-xs font-bold text-gray-500 uppercase">
+              Descrição
+            </dt>
+            <dd
+              class="text-sm wrap-break-word whitespace-pre-line text-gray-600"
+            >
+              {{ occurrence.description }}
+            </dd>
+          </div>
+
+          <div class="mb-6">
+            <dt class="mb-1 text-xs font-bold text-gray-500 uppercase">
+              Categoria
+            </dt>
+            <dd class="text-sm font-semibold text-slate-800">
+              {{ occurrence.category }}
+            </dd>
+          </div>
+
+          <div class="mb-6">
+            <dt class="mb-1 text-xs font-bold text-gray-500 uppercase">
+              Localização
+            </dt>
+            <dd>
+              <p class="text-sm font-semibold text-slate-800">
+                {{ occurrence.region }}
+              </p>
+              <p class="mt-0.5 font-mono text-xs text-gray-500">
+                {{ occurrence.latitude }}, {{ occurrence.longitude }}
+              </p>
+            </dd>
+          </div>
+        </dl>
       </div>
-      <h2 class="text-xl font-bold text-slate-900 mb-2">
-        Ocorrência #{{ ocorrencia().id }}
-      </h2>
-      <div
-        class="inline-flex bg-emerald-50 text-emerald-800 text-xs font-medium px-2.5 py-1 rounded-md mb-6"
-      >
-        {{ ocorrencia().category }}
+
+      <div class="border-t border-gray-100 pt-4">
+        <button
+          type="button"
+          class="mb-2 w-full rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-emerald-800"
+        >
+          Acompanhar ocorrência
+        </button>
+        <p class="text-center text-[11px] text-gray-500">
+          Entre para receber um e-mail na conclusão.
+        </p>
       </div>
-      @if (ocorrencia().cover) {
-        <img
-          [src]="ocorrencia().cover!"
-          alt="Foto da ocorrência"
-          class="rounded-lg mb-6 max-h-56 w-full object-cover"
-        />
-      }
-      <section class="mb-6">
-        <h3
-          class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-1"
-        >
-          Descrição
-        </h3>
-        <p class="text-sm text-gray-600 leading-relaxed">
-          {{ ocorrencia().description }}
-        </p>
-      </section>
-      <section>
-        <h3
-          class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-1"
-        >
-          Localização
-        </h3>
-        <p class="text-sm font-semibold text-slate-800">
-          {{ ocorrencia().region }}
-        </p>
-        <p class="text-xs text-gray-400 font-mono mt-0.5">
-          {{ ocorrencia().latitude }}, {{ ocorrencia().longitude }}
-        </p>
-      </section>
     </div>
   `,
 })
 export class OccurrenceDetailComponent {
   readonly ocorrencia = input.required<OccurrenceDetail>();
+  readonly statusLabel = computed(
+    () => OCCURRENCE_STATUS_LABEL[this.ocorrencia().status],
+  );
 }

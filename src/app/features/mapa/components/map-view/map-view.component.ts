@@ -1,94 +1,112 @@
-import {Component, computed, input, output} from '@angular/core';
-import {OccurrenceMarker} from '../../../../core/services/ocorrencias-api.service';
+import {
+  AfterViewInit,
+  Component,
+  ElementRef,
+  OnDestroy,
+  effect,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
+import * as L from 'leaflet';
+import {MAP_CONFIG} from '../../map.config';
+import {
+  OCCURRENCE_STATUS_LABEL,
+  OccurrencePoint,
+} from '../../occurrences.service';
 
 @Component({
   selector: 'app-map-view',
   template: `
     <div
-      class="bg-white border border-gray-200 rounded-2xl p-5 h-full flex flex-col justify-between"
+      class="flex h-full flex-col rounded-2xl border border-gray-200 bg-white p-5"
     >
-      <div class="flex items-center justify-between mb-4">
-        <div>
-          <span
-            class="text-[11px] font-bold text-emerald-800 uppercase tracking-wider block"
-            >Mapa interativo</span
-          >
-          <h2 class="text-base font-bold text-slate-900">
-            Ocorrências em Brasília, DF
-          </h2>
-        </div>
-        <span class="text-xs text-gray-500"
-          >Clique em um marcador para inspecionar</span
-        >
+      <div class="mb-4">
+        <h2 class="text-base font-bold text-slate-900">
+          Ocorrências em Brasília, DF
+        </h2>
+        <p class="text-xs text-gray-500">
+          Selecione um marcador para ver os detalhes.
+        </p>
       </div>
+
       <div
-        class="relative flex-1 min-h-[340px] rounded-xl bg-[#e9efe9] border border-emerald-900/10 overflow-hidden p-4"
-      >
-        @for (marker of positionedMarkers(); track marker.id) {
-          <button
-            type="button"
-            (click)="occurrenceSelected.emit(marker.id)"
-            [style.left.%]="marker.xPercent"
-            [style.top.%]="marker.yPercent"
-            class="absolute -translate-x-1/2 -translate-y-1/2 bg-white hover:bg-emerald-50 border border-gray-200 rounded-xl px-3 py-2 shadow-sm transition text-left cursor-pointer"
-          >
-            <p class="text-xs font-bold text-slate-900 whitespace-nowrap">
-              Ocorrência #{{ marker.id }}
-            </p>
-            <p class="text-[11px] text-gray-500 mt-0.5">
-              {{ marker.status === 'PENDING' ? 'Pendente' : 'Concluída' }}
-            </p>
-          </button>
-        } @empty {
-          <p class="text-sm text-gray-500">Nenhuma ocorrência encontrada.</p>
-        }
-      </div>
+        #mapContainer
+        role="region"
+        aria-label="Mapa interativo de ocorrências em Brasília, DF"
+        class="occurrence-map isolate min-h-[340px] flex-1 overflow-hidden rounded-xl"
+      ></div>
     </div>
   `,
 })
-export class MapViewComponent {
-  readonly markers = input<OccurrenceMarker[]>([]);
+export class MapViewComponent implements AfterViewInit, OnDestroy {
+  readonly points = input.required<OccurrencePoint[]>();
+  readonly selectedId = input<number | null>();
   readonly occurrenceSelected = output<number>();
-  readonly positionedMarkers = computed(() => {
-    const markers = this.markers();
-    if (!markers.length) return [];
-    const latitudes = markers.map(marker => marker.latitude);
-    const longitudes = markers.map(marker => marker.longitude);
-    const minLatitude = Math.min(...latitudes);
-    const maxLatitude = Math.max(...latitudes);
-    const minLongitude = Math.min(...longitudes);
-    const maxLongitude = Math.max(...longitudes);
-    return markers.map(marker => ({
-      ...marker,
-      xPercent: this.position(
-        marker.longitude,
-        minLongitude,
-        maxLongitude,
-        12,
-        88,
-      ),
-      yPercent: this.position(
-        marker.latitude,
-        maxLatitude,
-        minLatitude,
-        14,
-        86,
-      ),
-    }));
-  });
 
-  private position(
-    value: number,
-    minimum: number,
-    maximum: number,
-    outputMinimum: number,
-    outputMaximum: number,
-  ): number {
-    if (minimum === maximum) return (outputMinimum + outputMaximum) / 2;
-    return (
-      outputMinimum +
-      ((value - minimum) / (maximum - minimum)) *
-        (outputMaximum - outputMinimum)
-    );
+  private readonly container =
+    viewChild.required<ElementRef<HTMLDivElement>>('mapContainer');
+  private readonly map = signal<L.Map | undefined>(undefined);
+  private readonly markerLayer = L.layerGroup();
+  private readonly markers = signal(new Map<number, L.Marker>());
+  private resizeObserver?: ResizeObserver;
+
+  constructor() {
+    effect(() => {
+      if (!this.map()) return;
+
+      const markers = new Map<number, L.Marker>();
+      this.markerLayer.clearLayers();
+      for (const point of this.points()) {
+        const label = `Ocorrência #${point.id} · ${OCCURRENCE_STATUS_LABEL[point.status]}`;
+        const marker = L.marker([point.latitude, point.longitude], {
+          title: label,
+          icon: L.divIcon({
+            className: `occurrence-pin occurrence-pin--${point.status.toLowerCase()}`,
+            iconSize: [24, 24],
+            iconAnchor: [12, 12],
+          }),
+        })
+          .on('click', () => this.occurrenceSelected.emit(point.id))
+          .addTo(this.markerLayer);
+        marker.getElement()?.setAttribute('aria-label', label);
+        markers.set(point.id, marker);
+      }
+      this.markers.set(markers);
+    });
+
+    effect(() => {
+      const selectedId = this.selectedId();
+      for (const [id, marker] of this.markers()) {
+        const selected = id === selectedId;
+        const element = marker.getElement();
+        element?.classList.toggle('occurrence-pin--selected', selected);
+        element?.setAttribute('aria-pressed', String(selected));
+        marker.setZIndexOffset(selected ? 1000 : 0);
+
+        if (selected) this.map()?.panInside(marker.getLatLng());
+      }
+    });
+  }
+
+  ngAfterViewInit() {
+    const container = this.container().nativeElement;
+    const map = L.map(container).setView(MAP_CONFIG.center, MAP_CONFIG.zoom);
+    L.tileLayer(MAP_CONFIG.tileUrl, MAP_CONFIG.tileOptions).addTo(map);
+    this.markerLayer.addTo(map);
+    this.map.set(map);
+
+    if (typeof ResizeObserver !== 'undefined') {
+      this.resizeObserver = new ResizeObserver(() =>
+        map.invalidateSize({pan: false}),
+      );
+      this.resizeObserver.observe(container);
+    }
+  }
+
+  ngOnDestroy() {
+    this.resizeObserver?.disconnect();
+    this.map()?.remove();
   }
 }
