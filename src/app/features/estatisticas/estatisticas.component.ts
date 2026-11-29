@@ -2,6 +2,7 @@
 import {Component} from '@angular/core';
 import {CommonModule} from '@angular/common';
 import {SidebarComponent} from '../../shared/components/sidebar/sidebar.component';
+import {AccountMenuComponent} from '../../shared/components/account-menu/account-menu.component';
 import {FiltersBarComponent} from './components/filters-bar/filters-bar.component';
 import {MetricsCardsComponent} from './components/metrics-cards/metrics-cards.component';
 import {EvolutionChartComponent} from './components/evolution-chart/evolution-chart.component';
@@ -18,6 +19,7 @@ import {RegionDistributionComponent} from './components/region-distribution/regi
     EvolutionChartComponent,
     CategoryBreakdownComponent,
     RegionDistributionComponent,
+    AccountMenuComponent,
   ],
   template: `
     <div class="flex h-screen bg-gray-50 text-slate-800 overflow-hidden">
@@ -37,16 +39,7 @@ import {RegionDistributionComponent} from './components/region-distribution/regi
             <span class="text-gray-300">|</span>
             <span>Plataforma de participação cidadã</span>
           </div>
-          <div class="flex items-center gap-6">
-            <span class="text-sm text-gray-600 cursor-pointer hover:text-black"
-              >Consulta pública</span
-            >
-            <button
-              class="bg-gray-100 hover:bg-gray-200 text-slate-800 text-sm font-medium px-4 py-2 rounded-lg transition"
-            >
-              Entrar na plataforma
-            </button>
-          </div>
+          <app-account-menu />
         </header>
 
         <!-- Corpo da Página -->
