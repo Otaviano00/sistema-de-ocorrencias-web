@@ -333,5 +333,18 @@ describe('RegistrarOcorrenciaPageComponent', () => {
       expect(element().textContent).toContain('serviço indisponível');
       expect(findButton('Tentar novamente')).toBeTruthy();
     });
+
+    it('não verifica a região quando a localização falha', async () => {
+      geolocalizacao.obterLocalizacaoAtual.mockResolvedValue({
+        ok: false,
+        code: 'PERMISSION_DENIED',
+      });
+
+      fixture.detectChanges();
+      await settle();
+
+      expect(regioes.verifyCoordinates).not.toHaveBeenCalled();
+      expect(component.regionCheck()).toEqual({status: 'idle'});
+    });
   });
 });
