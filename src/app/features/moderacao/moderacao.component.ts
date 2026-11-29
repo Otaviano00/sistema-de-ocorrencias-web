@@ -1,15 +1,21 @@
-// src/app/features/moderacao/moderacao.component.ts
-import {Component} from '@angular/core';
-import {CommonModule} from '@angular/common';
+import {Component, computed, inject, OnInit, signal} from '@angular/core';
+import {
+  CreatedOccurrence,
+  OccurrenceDetail,
+  OccurrenceMarker,
+  OcorrenciasApiService,
+} from '../../core/services/ocorrencias-api.service';
 import {SidebarComponent} from '../../shared/components/sidebar/sidebar.component';
-import {ModerationMetricsComponent} from './components/moderation-metrics/moderation-metrics.component';
-import {PendingTableComponent} from './components/pending-table/pending-table.component';
 import {ModerationDetailComponent} from './components/moderation-detail/moderation-detail.component';
+import {ModerationMetricsComponent} from './components/moderation-metrics/moderation-metrics.component';
+import {
+  PendingTableComponent,
+  ModerationRow,
+} from './components/pending-table/pending-table.component';
 
 @Component({
   selector: 'app-moderacao-page',
   imports: [
-    CommonModule,
     SidebarComponent,
     ModerationMetricsComponent,
     PendingTableComponent,
@@ -17,72 +23,167 @@ import {ModerationDetailComponent} from './components/moderation-detail/moderati
   ],
   template: `
     <div class="flex h-screen bg-gray-50 text-slate-800 overflow-hidden">
-      <!-- Menu Lateral Global -->
       <app-sidebar activeItem="moderacao" />
-
-      <!-- Conteúdo Principal -->
       <div class="flex-1 flex flex-col min-w-0 overflow-y-auto">
-        <!-- Header Superior -->
         <header
           class="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-8 shrink-0"
         >
-          <div class="flex items-center gap-4 text-sm text-gray-600">
-            <span class="flex items-center gap-1 font-medium text-slate-900"
-              >📍 Brasília, DF</span
-            >
-            <span class="text-gray-300">|</span>
-            <span>Plataforma de participação cidadã</span>
-          </div>
-          <div class="flex items-center gap-6">
-            <span class="text-sm text-gray-600 cursor-pointer hover:text-black"
-              >Área restrita</span
-            >
-            <div
-              class="bg-gray-100 text-slate-800 text-xs font-medium px-3 py-2 rounded-lg flex items-center gap-2 border border-gray-200"
-            >
-              Conta de moderador
-            </div>
-          </div>
+          <span class="text-sm font-medium"
+            >Plataforma de participação cidadã</span
+          ><span class="bg-gray-100 text-xs px-3 py-2 rounded-lg"
+            >Conta de moderador</span
+          >
         </header>
-
-        <!-- Corpo da Página -->
         <main class="flex-1 p-8 max-w-7xl mx-auto w-full flex flex-col">
-          <!-- Título da Seção -->
           <div class="mb-6">
-            <span
-              class="text-xs font-semibold text-emerald-700 uppercase tracking-wider"
+            <span class="text-xs font-semibold text-emerald-700 uppercase"
               >Painel de moderação</span
             >
-            <h1 class="text-2xl font-bold text-slate-900">
-              Da análise à resolução.
-            </h1>
+            <h1 class="text-2xl font-bold">Da análise à resolução.</h1>
             <p class="text-xs text-gray-500 mt-1">
-              Verifique os registros e conclua somente os problemas efetivamente
-              solucionados.
+              Valide registros e conclua problemas solucionados.
             </p>
           </div>
-
-          <!-- Cards de Métricas Superiores -->
-          <app-moderation-metrics />
-
-          <!-- Grid Central (Tabela à Esquerda + Detalhes à Direita) -->
+          @if (error()) {
+            <p role="alert" class="text-sm text-rose-700 mb-4">{{ error() }}</p>
+          }
+          <app-moderation-metrics
+            [pending]="occurrences().length"
+            [validated]="validatedCount()"
+          />
           <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8 flex-1">
             <div class="lg:col-span-2">
-              <app-pending-table />
+              <app-pending-table
+                [occurrences]="rows()"
+                [selectedId]="selectedId()"
+                (selected)="select($event)"
+              />
             </div>
             <div>
-              <app-moderation-detail />
+              @if (detail(); as occurrence) {
+                <app-moderation-detail
+                  [ocorrencia]="occurrence"
+                  [validated]="isValidated()"
+                  [saving]="saving()"
+                  (validate)="validate()"
+                  (conclude)="conclude()"
+                />
+              }
             </div>
-          </div>
-
-          <!-- Rodapé informativo -->
-          <div class="text-center text-xs text-gray-400 pb-4">
-            A exclusão exige confirmação e remove definitivamente a ocorrência,
-            a foto e os acompanhamentos.
           </div>
         </main>
       </div>
     </div>
   `,
 })
-export class ModeracaoPageComponent {}
+export class ModeracaoPageComponent implements OnInit {
+  private readonly api = inject(OcorrenciasApiService);
+  readonly occurrences = signal<OccurrenceMarker[]>([]);
+  readonly detail = signal<OccurrenceDetail | null>(null);
+  readonly selectedId = signal<number | null>(null);
+  readonly validatedIds = signal<Set<number>>(new Set());
+  readonly saving = signal(false);
+  readonly error = signal('');
+  readonly rows = signal<ModerationRow[]>([]);
+  readonly validatedCount = computed(() => this.validatedIds().size);
+  readonly isValidated = computed(() => {
+    const id = this.selectedId();
+    return id !== null && this.validatedIds().has(id);
+  });
+
+  ngOnInit(): void {
+    this.load();
+  }
+
+  load(): void {
+    this.error.set('');
+    this.api.list().subscribe({
+      next: occurrences => {
+        const pending = occurrences.filter(item => item.status === 'PENDING');
+        this.occurrences.set(pending);
+        pending.forEach(marker => this.loadRow(marker));
+        if (pending[0]) this.select(pending[0].id);
+      },
+      error: () => this.error.set('Não foi possível carregar as ocorrências.'),
+    });
+  }
+
+  select(id: number): void {
+    this.selectedId.set(id);
+    this.api.getById(id).subscribe({
+      next: detail => this.detail.set(detail),
+      error: () => {
+        this.detail.set(null);
+        this.error.set('Não foi possível carregar a ocorrência selecionada.');
+      },
+    });
+  }
+
+  validate(): void {
+    this.moderate(
+      id => this.api.validate(id),
+      'validar',
+      occurrence => {
+        this.validatedIds.update(ids => new Set(ids).add(occurrence.id));
+      },
+    );
+  }
+
+  conclude(): void {
+    this.moderate(
+      id => this.api.conclude(id),
+      'concluir',
+      occurrence => {
+        this.occurrences.update(items =>
+          items.filter(item => item.id !== occurrence.id),
+        );
+        this.rows.update(items =>
+          items.filter(item => item.id !== occurrence.id),
+        );
+        this.detail.set(null);
+      },
+    );
+  }
+
+  private moderate(
+    operation: (id: number) => ReturnType<typeof this.api.validate>,
+    verb: string,
+    success: (occurrence: CreatedOccurrence) => void,
+  ): void {
+    const id = this.selectedId();
+    if (id === null || this.saving()) return;
+    this.saving.set(true);
+    this.error.set('');
+    operation(id).subscribe({
+      next: occurrence => {
+        this.saving.set(false);
+        success(occurrence);
+      },
+      error: () => {
+        this.saving.set(false);
+        this.error.set(`Não foi possível ${verb} a ocorrência.`);
+      },
+    });
+  }
+
+  private loadRow(marker: OccurrenceMarker): void {
+    this.api.getById(marker.id).subscribe({
+      next: detail =>
+        this.rows.update(rows =>
+          [
+            ...rows.filter(row => row.id !== detail.id),
+            {
+              id: detail.id,
+              title: `Ocorrência #${detail.id}`,
+              category: detail.category,
+              region: detail.region,
+              status: detail.status,
+              validated: this.validatedIds().has(detail.id),
+            },
+          ].sort((a, b) => b.id - a.id),
+        ),
+      error: () =>
+        this.error.set('Não foi possível carregar todos os detalhes.'),
+    });
+  }
+}
