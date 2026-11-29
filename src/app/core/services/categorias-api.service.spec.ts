@@ -51,4 +51,46 @@ describe('CategoriasApiService', () => {
     expect(request.request.body).toEqual({name: 'Drenagem'});
     request.flush({id: 7, name: 'Drenagem', isActive: false});
   });
+
+  it('lists only active categories from the active endpoint', () => {
+    const categories = [
+      {id: 1, name: 'Drenagem', isActive: true},
+      {id: 2, name: 'Iluminação', isActive: true},
+    ];
+    let result: unknown;
+    service.listActive().subscribe(value => {
+      result = value;
+    });
+
+    const request = http.expectOne(
+      'https://api.example.test/categories/active',
+    );
+    expect(request.request.method).toBe('GET');
+    request.flush(categories);
+    expect(result).toEqual(categories);
+  });
+
+  it('emits an empty list when there is no active category', () => {
+    let result: unknown;
+    service.listActive().subscribe(value => {
+      result = value;
+    });
+
+    http.expectOne('https://api.example.test/categories/active').flush([]);
+    expect(result).toEqual([]);
+  });
+
+  it('propagates HTTP errors when listing active categories', () => {
+    let status: number | undefined;
+    service.listActive().subscribe({
+      error: (error: {status: number}) => {
+        status = error.status;
+      },
+    });
+
+    http
+      .expectOne('https://api.example.test/categories/active')
+      .flush(null, {status: 401, statusText: 'Unauthorized'});
+    expect(status).toBe(401);
+  });
 });

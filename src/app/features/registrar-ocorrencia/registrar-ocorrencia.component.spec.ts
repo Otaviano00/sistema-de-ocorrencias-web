@@ -1,9 +1,20 @@
+import {HttpErrorResponse} from '@angular/common/http';
 import {ComponentFixture, TestBed} from '@angular/core/testing';
 import {provideRouter, Router} from '@angular/router';
+import {of, Subject, throwError} from 'rxjs';
+import {
+  CategoriasApiService,
+  Category,
+} from '../../core/services/categorias-api.service';
 import {
   GeolocalizacaoService,
   GeolocationOutcome,
 } from '../../core/services/geolocalizacao.service';
+import {
+  RegioesApiService,
+  RegionVerification,
+} from '../../core/services/regioes-api.service';
+import {RegistroOcorrenciaApiService} from '../../core/services/registro-ocorrencia-api.service';
 import {RegistrarOcorrenciaPageComponent} from './registrar-ocorrencia.component';
 
 describe('RegistrarOcorrenciaPageComponent', () => {
@@ -11,21 +22,69 @@ describe('RegistrarOcorrenciaPageComponent', () => {
   let component: RegistrarOcorrenciaPageComponent;
   let router: Router;
   const geolocalizacao = {obterLocalizacaoAtual: vi.fn()};
+  const regioes = {verifyCoordinates: vi.fn()};
+  const categoriasApi = {listActive: vi.fn()};
+  const registroApi = {preflight: vi.fn()};
+
+  const activeCategories: Category[] = [
+    {id: 3, name: 'Drenagem', isActive: true},
+    {id: 5, name: 'Iluminação', isActive: true},
+  ];
 
   const located: GeolocationOutcome = {
     ok: true,
     coordinates: {latitude: -15.7939, longitude: -47.8828, accuracy: 8},
   };
 
+  const verifiedLocation = {
+    neighborhood: 'Asa Norte',
+    municipality: 'Brasília',
+    state: 'Distrito Federal',
+    displayAddress: 'Asa Norte, Brasília - DF',
+  };
+
+  const allowedVerification: RegionVerification = {
+    allowed: true,
+    region: {
+      id: 1,
+      providerId: '123',
+      name: 'Asa Norte',
+      municipality: 'Brasília',
+      state: 'Distrito Federal',
+      isActive: true,
+    },
+    location: verifiedLocation,
+  };
+
+  const blockedVerification: RegionVerification = {
+    allowed: false,
+    reason: 'REGION_NOT_ATTENDED',
+    message: 'O bairro não está atendido ou a região está inativa.',
+    location: {...verifiedLocation, neighborhood: 'Lago Sul'},
+  };
+
   beforeEach(async () => {
     vi.clearAllMocks();
     geolocalizacao.obterLocalizacaoAtual.mockResolvedValue(located);
+    regioes.verifyCoordinates.mockReturnValue(of(allowedVerification));
+    categoriasApi.listActive.mockReturnValue(of(activeCategories));
+    registroApi.preflight.mockReturnValue(
+      of({
+        allowed: true,
+        region: allowedVerification.region,
+        category: activeCategories[0],
+        location: verifiedLocation,
+      }),
+    );
 
     await TestBed.configureTestingModule({
       imports: [RegistrarOcorrenciaPageComponent],
       providers: [
         provideRouter([]),
         {provide: GeolocalizacaoService, useValue: geolocalizacao},
+        {provide: RegioesApiService, useValue: regioes},
+        {provide: CategoriasApiService, useValue: categoriasApi},
+        {provide: RegistroOcorrenciaApiService, useValue: registroApi},
       ],
     }).compileComponents();
 
@@ -230,5 +289,417 @@ describe('RegistrarOcorrenciaPageComponent', () => {
 
     expect(component.registroConfirmado()).toBeNull();
     expect(router.navigate).not.toHaveBeenCalled();
+  });
+
+  describe('verificação da região', () => {
+    async function settle() {
+      for (let i = 0; i < 10; i++) {
+        await Promise.resolve();
+      }
+      fixture.detectChanges();
+    }
+
+    it('verifica as coordenadas capturadas e mostra o carregamento', async () => {
+      const pending = new Subject<RegionVerification>();
+      regioes.verifyCoordinates.mockReturnValue(pending);
+
+      fixture.detectChanges();
+      await settle();
+
+      expect(regioes.verifyCoordinates).toHaveBeenCalledWith({
+        latitude: -15.7939,
+        longitude: -47.8828,
+      });
+      expect(component.regionCheck().status).toBe('checking');
+      expect(element().textContent).toContain('Verificando região...');
+    });
+
+    it('mostra o bairro e a região atendida quando liberada', async () => {
+      fixture.detectChanges();
+      await settle();
+
+      expect(component.regionCheck()).toEqual({
+        status: 'allowed',
+        neighborhood: 'Asa Norte',
+        regionName: 'Asa Norte',
+      });
+      expect(element().textContent).toContain('Bairro identificado: Asa Norte');
+      expect(element().textContent).toContain('Região atendida: Asa Norte');
+    });
+
+    it('explica o bloqueio quando a região não é atendida', async () => {
+      regioes.verifyCoordinates.mockReturnValue(of(blockedVerification));
+
+      fixture.detectChanges();
+      await settle();
+
+      expect(component.regionCheck()).toEqual({
+        status: 'blocked',
+        neighborhood: 'Lago Sul',
+        message: 'O bairro não está atendido ou a região está inativa.',
+      });
+      expect(element().textContent).toContain('Bairro identificado: Lago Sul');
+      expect(element().textContent).toContain(
+        'O bairro não está atendido ou a região está inativa.',
+      );
+      expect(findButton('Tentar novamente')).toBeTruthy();
+    });
+
+    it('bloqueia com serviço indisponível quando a verificação falha', async () => {
+      regioes.verifyCoordinates.mockReturnValue(
+        throwError(() => new Error('503')),
+      );
+
+      fixture.detectChanges();
+      await settle();
+
+      expect(component.regionCheck().status).toBe('blocked');
+      expect(element().textContent).toContain('serviço indisponível');
+      expect(findButton('Tentar novamente')).toBeTruthy();
+    });
+
+    it('não verifica a região quando a localização falha', async () => {
+      geolocalizacao.obterLocalizacaoAtual.mockResolvedValue({
+        ok: false,
+        code: 'PERMISSION_DENIED',
+      });
+
+      fixture.detectChanges();
+      await settle();
+
+      expect(regioes.verifyCoordinates).not.toHaveBeenCalled();
+      expect(component.regionCheck()).toEqual({status: 'idle'});
+    });
+
+    it('captura e verifica novamente ao tentar de novo após bloqueio', async () => {
+      regioes.verifyCoordinates
+        .mockReturnValueOnce(of(blockedVerification))
+        .mockReturnValueOnce(of(allowedVerification));
+
+      fixture.detectChanges();
+      await settle();
+      expect(component.regionCheck().status).toBe('blocked');
+
+      findButton('Tentar novamente')?.click();
+      await settle();
+
+      expect(geolocalizacao.obterLocalizacaoAtual).toHaveBeenCalledTimes(2);
+      expect(regioes.verifyCoordinates).toHaveBeenCalledTimes(2);
+      expect(component.regionCheck().status).toBe('allowed');
+    });
+
+    it('descarta uma verificação antiga que chega depois da nova', async () => {
+      const first = new Subject<RegionVerification>();
+      const second = new Subject<RegionVerification>();
+      regioes.verifyCoordinates
+        .mockReturnValueOnce(first)
+        .mockReturnValueOnce(second);
+
+      fixture.detectChanges();
+      await settle();
+      void component.capturarLocalizacao();
+      await settle();
+      expect(regioes.verifyCoordinates).toHaveBeenCalledTimes(2);
+
+      second.next(allowedVerification);
+      second.complete();
+      await settle();
+      expect(component.regionCheck().status).toBe('allowed');
+
+      first.next(blockedVerification);
+      first.complete();
+      await settle();
+      expect(component.regionCheck().status).toBe('allowed');
+    });
+  });
+
+  describe('liberação do registro pela região', () => {
+    async function settle() {
+      for (let i = 0; i < 10; i++) {
+        await Promise.resolve();
+      }
+      fixture.detectChanges();
+    }
+
+    it('bloqueia a confirmação enquanto a região é verificada', async () => {
+      regioes.verifyCoordinates.mockReturnValue(
+        new Subject<RegionVerification>(),
+      );
+
+      fixture.detectChanges();
+      await settle();
+
+      expect(component.regionCheck().status).toBe('checking');
+      expect(submitButton().disabled).toBe(true);
+      component.openConfirmModal(new Event('submit'));
+      expect(component.showConfirmModal()).toBe(false);
+    });
+
+    it('bloqueia a confirmação quando a região não é atendida', async () => {
+      regioes.verifyCoordinates.mockReturnValue(of(blockedVerification));
+
+      fixture.detectChanges();
+      await settle();
+
+      expect(component.regionCheck().status).toBe('blocked');
+      expect(submitButton().disabled).toBe(true);
+      component.openConfirmModal(new Event('submit'));
+      expect(component.showConfirmModal()).toBe(false);
+    });
+
+    it('não confirma o registro em região bloqueada', async () => {
+      regioes.verifyCoordinates.mockReturnValue(of(blockedVerification));
+
+      fixture.detectChanges();
+      await settle();
+      component.confirmRegistration();
+
+      expect(component.registroConfirmado()).toBeNull();
+      expect(router.navigate).not.toHaveBeenCalled();
+    });
+
+    it('bloqueia a confirmação quando a verificação está indisponível', async () => {
+      regioes.verifyCoordinates.mockReturnValue(
+        throwError(() => new Error('503')),
+      );
+
+      fixture.detectChanges();
+      await settle();
+
+      expect(component.regionCheck().status).toBe('blocked');
+      expect(submitButton().disabled).toBe(true);
+      component.openConfirmModal(new Event('submit'));
+      expect(component.showConfirmModal()).toBe(false);
+    });
+  });
+
+  describe('escolha da categoria', () => {
+    async function settle() {
+      for (let i = 0; i < 10; i++) {
+        await Promise.resolve();
+      }
+      fixture.detectChanges();
+    }
+
+    function categorySelect(): HTMLSelectElement {
+      const select = element().querySelector('#occ-categoria');
+      if (!select) {
+        throw new Error('Seletor de categoria não encontrado');
+      }
+      return select as HTMLSelectElement;
+    }
+
+    it('aguarda a verificação da região antes de carregar categorias', async () => {
+      regioes.verifyCoordinates.mockReturnValue(
+        new Subject<RegionVerification>(),
+      );
+
+      fixture.detectChanges();
+      await settle();
+
+      expect(categoriasApi.listActive).not.toHaveBeenCalled();
+      expect(categorySelect().disabled).toBe(true);
+      expect(element().textContent).toContain(
+        'Aguardando a verificação da região.',
+      );
+    });
+
+    it('não carrega categorias quando a região é bloqueada', async () => {
+      regioes.verifyCoordinates.mockReturnValue(of(blockedVerification));
+
+      fixture.detectChanges();
+      await settle();
+
+      expect(categoriasApi.listActive).not.toHaveBeenCalled();
+      expect(categorySelect().disabled).toBe(true);
+      expect(categorySelect().options.length).toBe(0);
+    });
+
+    it('carrega as categorias ativas quando a região é liberada', async () => {
+      fixture.detectChanges();
+      await settle();
+
+      expect(categoriasApi.listActive).toHaveBeenCalledTimes(1);
+      const options = Array.from(categorySelect().options).map(option =>
+        option.textContent?.trim(),
+      );
+      expect(options).toEqual(['Drenagem', 'Iluminação']);
+      expect(element().textContent).not.toContain('Calçadas e vias');
+      expect(component.categoriaId()).toBe(3);
+      expect(categorySelect().disabled).toBe(false);
+    });
+
+    it('guarda a categoria escolhida e a mostra na revisão', async () => {
+      fixture.detectChanges();
+      await settle();
+
+      const select = categorySelect();
+      select.value = '5';
+      select.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+
+      expect(component.categoriaId()).toBe(5);
+
+      component.openConfirmModal(new Event('submit'));
+      fixture.detectChanges();
+      expect(element().querySelector('[role="dialog"]')?.textContent).toContain(
+        'Iluminação',
+      );
+
+      component.confirmRegistration();
+      expect(component.registroConfirmado()).toEqual(
+        expect.objectContaining({categoriaId: 5, categoria: 'Iluminação'}),
+      );
+    });
+
+    it('informa quando nenhuma categoria está disponível', async () => {
+      categoriasApi.listActive.mockReturnValue(of([]));
+
+      fixture.detectChanges();
+      await settle();
+
+      expect(element().textContent).toContain(
+        'Nenhuma categoria disponível no momento.',
+      );
+      expect(component.categoriaId()).toBeNull();
+      expect(categorySelect().disabled).toBe(true);
+    });
+
+    it('mostra erro ao carregar categorias e permite recarregar', async () => {
+      categoriasApi.listActive
+        .mockReturnValueOnce(throwError(() => new Error('500')))
+        .mockReturnValueOnce(of(activeCategories));
+
+      fixture.detectChanges();
+      await settle();
+
+      expect(element().textContent).toContain(
+        'Não foi possível carregar as categorias.',
+      );
+      expect(categorySelect().disabled).toBe(true);
+
+      findButton('Recarregar categorias')?.click();
+      await settle();
+
+      expect(categoriasApi.listActive).toHaveBeenCalledTimes(2);
+      expect(component.categoriaId()).toBe(3);
+      expect(categorySelect().disabled).toBe(false);
+    });
+  });
+
+  describe('preflight antes da revisão', () => {
+    async function settle() {
+      for (let i = 0; i < 10; i++) {
+        await Promise.resolve();
+      }
+      fixture.detectChanges();
+    }
+
+    function httpError(status: number, body: unknown) {
+      return throwError(() => new HttpErrorResponse({status, error: body}));
+    }
+
+    it('valida no servidor e abre a revisão quando aprovado', async () => {
+      fixture.detectChanges();
+      await settle();
+
+      component.openConfirmModal(new Event('submit'));
+      fixture.detectChanges();
+
+      expect(registroApi.preflight).toHaveBeenCalledWith({
+        latitude: -15.7939,
+        longitude: -47.8828,
+        categoryId: 3,
+      });
+      expect(component.showConfirmModal()).toBe(true);
+    });
+
+    it('bloqueia novo envio enquanto o preflight está pendente', async () => {
+      registroApi.preflight.mockReturnValue(new Subject());
+
+      fixture.detectChanges();
+      await settle();
+
+      component.openConfirmModal(new Event('submit'));
+      fixture.detectChanges();
+
+      expect(component.showConfirmModal()).toBe(false);
+      expect(submitButton().disabled).toBe(true);
+
+      component.openConfirmModal(new Event('submit'));
+      expect(registroApi.preflight).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      [400, 'A categoria selecionada não está ativa.'],
+      [404, 'Categoria não encontrada.'],
+    ])(
+      'recarrega as categorias quando o servidor rejeita a categoria (%i)',
+      async (status, message) => {
+        registroApi.preflight.mockReturnValue(httpError(status, {message}));
+
+        fixture.detectChanges();
+        await settle();
+        expect(categoriasApi.listActive).toHaveBeenCalledTimes(1);
+
+        component.openConfirmModal(new Event('submit'));
+        await settle();
+
+        expect(component.showConfirmModal()).toBe(false);
+        expect(element().textContent).toContain(message);
+        expect(categoriasApi.listActive).toHaveBeenCalledTimes(2);
+        expect(component.categoriaId()).toBeNull();
+      },
+    );
+
+    it('bloqueia a região quando o servidor rejeita a localização (422)', async () => {
+      registroApi.preflight.mockReturnValue(
+        httpError(422, blockedVerification),
+      );
+
+      fixture.detectChanges();
+      await settle();
+
+      component.openConfirmModal(new Event('submit'));
+      await settle();
+
+      expect(component.showConfirmModal()).toBe(false);
+      expect(component.regionCheck()).toEqual({
+        status: 'blocked',
+        neighborhood: 'Lago Sul',
+        message: 'O bairro não está atendido ou a região está inativa.',
+      });
+      expect(submitButton().disabled).toBe(true);
+    });
+
+    it('mostra erro genérico em falha inesperada e mantém a categoria', async () => {
+      registroApi.preflight.mockReturnValue(httpError(500, null));
+
+      fixture.detectChanges();
+      await settle();
+
+      component.openConfirmModal(new Event('submit'));
+      await settle();
+
+      expect(component.showConfirmModal()).toBe(false);
+      expect(element().textContent).toContain(
+        'Não foi possível validar o registro agora. Tente novamente.',
+      );
+      expect(component.categoriaId()).toBe(3);
+    });
+
+    it('exige uma categoria antes de validar o registro', async () => {
+      categoriasApi.listActive.mockReturnValue(of([]));
+
+      fixture.detectChanges();
+      await settle();
+
+      component.openConfirmModal(new Event('submit'));
+      fixture.detectChanges();
+
+      expect(registroApi.preflight).not.toHaveBeenCalled();
+      expect(component.showConfirmModal()).toBe(false);
+      expect(element().textContent).toContain('Selecione uma categoria.');
+    });
   });
 });

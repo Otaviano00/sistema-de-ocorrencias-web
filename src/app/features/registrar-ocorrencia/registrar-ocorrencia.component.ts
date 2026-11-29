@@ -6,14 +6,42 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import {HttpErrorResponse} from '@angular/common/http';
 import {Router} from '@angular/router';
+import {Subscription, take} from 'rxjs';
+import {
+  CategoriasApiService,
+  Category,
+} from '../../core/services/categorias-api.service';
 import {
   DeviceCoordinates,
   GeolocalizacaoService,
   GeolocationErrorCode,
   GeolocationOutcome,
 } from '../../core/services/geolocalizacao.service';
+import {
+  RegioesApiService,
+  RegionVerification,
+} from '../../core/services/regioes-api.service';
+import {RegistroOcorrenciaApiService} from '../../core/services/registro-ocorrencia-api.service';
 import {SidebarComponent} from '../../shared/components/sidebar/sidebar.component';
+
+export type RegionCheckState =
+  | {status: 'idle'}
+  | {status: 'checking'}
+  | {status: 'allowed'; neighborhood: string | null; regionName: string}
+  | {status: 'blocked'; neighborhood: string | null; message: string};
+
+export type CategoriesStatus = 'idle' | 'loading' | 'loaded' | 'error';
+
+export const CATEGORY_REQUIRED_MESSAGE = 'Selecione uma categoria.';
+export const CATEGORY_UNAVAILABLE_MESSAGE =
+  'A categoria selecionada não está mais disponível.';
+export const PREFLIGHT_UNAVAILABLE_MESSAGE =
+  'Não foi possível validar o registro agora. Tente novamente.';
+
+export const REGION_CHECK_UNAVAILABLE_MESSAGE =
+  'Não foi possível verificar a região agora: serviço indisponível. Tente novamente.';
 
 export interface CurrentLocationInfo {
   label: string;
@@ -30,6 +58,7 @@ export interface OccurrencePhotoPreview {
 
 export interface OccurrenceDraft {
   titulo: string;
+  categoriaId: number | null;
   categoria: string;
   descricao: string;
   localizacao: {latitude: number; longitude: number};
@@ -171,6 +200,55 @@ const LOADING_LOCATION: CurrentLocationInfo = Object.freeze({
               }
             </div>
 
+            <!-- Verificação da Região -->
+            @if (regionCheck(); as check) {
+              @if (check.status !== 'idle') {
+                <div
+                  class="bg-white border border-gray-200 rounded-2xl p-4 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  aria-live="polite"
+                  [attr.aria-busy]="check.status === 'checking'"
+                >
+                  <div class="text-xs">
+                    @switch (check.status) {
+                      @case ('checking') {
+                        <p class="font-semibold text-slate-700">
+                          Verificando região...
+                        </p>
+                      }
+                      @case ('allowed') {
+                        @if (check.neighborhood) {
+                          <p class="font-bold text-emerald-950">
+                            Bairro identificado: {{ check.neighborhood }}
+                          </p>
+                        }
+                        <p class="text-emerald-800 mt-0.5">
+                          Região atendida: {{ check.regionName }}
+                        </p>
+                      }
+                      @case ('blocked') {
+                        @if (check.neighborhood) {
+                          <p class="font-bold text-slate-900">
+                            Bairro identificado: {{ check.neighborhood }}
+                          </p>
+                        }
+                        <p class="text-rose-700 mt-0.5">{{ check.message }}</p>
+                      }
+                    }
+                  </div>
+
+                  @if (check.status === 'blocked') {
+                    <button
+                      type="button"
+                      (click)="capturarLocalizacao()"
+                      class="text-xs font-semibold text-rose-700 hover:text-rose-900 underline-offset-2 hover:underline cursor-pointer shrink-0"
+                    >
+                      Tentar novamente
+                    </button>
+                  }
+                </div>
+              }
+            }
+
             <!-- Formulário de Registro -->
             <form
               (submit)="openConfirmModal($event)"
@@ -203,17 +281,52 @@ const LOADING_LOCATION: CurrentLocationInfo = Object.freeze({
                 </label>
                 <select
                   id="occ-categoria"
-                  [value]="categoria()"
-                  (change)="categoria.set(readSelectValue($event))"
-                  class="bg-white border border-gray-200 rounded-lg px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-700"
+                  [disabled]="!categoriaHabilitada()"
+                  (change)="selecionarCategoria(readSelectValue($event))"
+                  class="bg-white border border-gray-200 rounded-lg px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-700 disabled:bg-gray-100 disabled:cursor-not-allowed"
                 >
-                  <option value="Calçadas e vias">Calçadas e vias</option>
-                  <option value="Iluminação pública">Iluminação pública</option>
-                  <option value="Coleta e limpeza">Coleta e limpeza</option>
-                  <option value="Áreas verdes e praças">
-                    Áreas verdes e praças
-                  </option>
+                  @for (item of categorias(); track item.id) {
+                    <option
+                      [value]="item.id"
+                      [selected]="item.id === categoriaId()"
+                    >
+                      {{ item.name }}
+                    </option>
+                  }
                 </select>
+                @switch (categoriasStatus()) {
+                  @case ('idle') {
+                    <p class="text-[11px] text-gray-500">
+                      Aguardando a verificação da região.
+                    </p>
+                  }
+                  @case ('loading') {
+                    <p class="text-[11px] text-gray-500">
+                      Carregando categorias...
+                    </p>
+                  }
+                  @case ('loaded') {
+                    @if (categorias().length === 0) {
+                      <p class="text-[11px] text-amber-700">
+                        Nenhuma categoria disponível no momento.
+                      </p>
+                    }
+                  }
+                  @case ('error') {
+                    <div class="flex items-center justify-between gap-3">
+                      <p class="text-[11px] text-rose-700">
+                        Não foi possível carregar as categorias.
+                      </p>
+                      <button
+                        type="button"
+                        (click)="carregarCategorias()"
+                        class="text-[11px] font-semibold text-rose-700 hover:text-rose-900 hover:underline cursor-pointer"
+                      >
+                        Recarregar categorias
+                      </button>
+                    </div>
+                  }
+                }
               </div>
 
               <div class="flex flex-col gap-1.5">
@@ -297,6 +410,15 @@ const LOADING_LOCATION: CurrentLocationInfo = Object.freeze({
                 }
               </div>
 
+              @if (registrationError(); as errorMessage) {
+                <p
+                  role="alert"
+                  class="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3.5 py-2.5"
+                >
+                  {{ errorMessage }}
+                </p>
+              }
+
               <div class="flex items-center justify-end gap-3 pt-2">
                 <button
                   type="button"
@@ -308,7 +430,7 @@ const LOADING_LOCATION: CurrentLocationInfo = Object.freeze({
 
                 <button
                   type="submit"
-                  [disabled]="!localizacaoCapturada()"
+                  [disabled]="!registroLiberado() || preflightPending()"
                   class="bg-emerald-800 hover:bg-emerald-900 disabled:hover:bg-emerald-800 text-white font-semibold px-5 py-2.5 rounded-lg text-sm transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   Confirmar
@@ -366,7 +488,9 @@ const LOADING_LOCATION: CurrentLocationInfo = Object.freeze({
                   class="text-[11px] font-semibold text-gray-400 uppercase block"
                   >Categoria</span
                 >
-                <p class="font-medium text-slate-800">{{ categoria() }}</p>
+                <p class="font-medium text-slate-800">
+                  {{ categoriaSelecionada()?.name }}
+                </p>
               </div>
               <div>
                 <span
@@ -440,9 +564,18 @@ const LOADING_LOCATION: CurrentLocationInfo = Object.freeze({
 export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
   private router = inject(Router);
   private geolocalizacao = inject(GeolocalizacaoService);
+  private regioes = inject(RegioesApiService);
+  private categoriasApi = inject(CategoriasApiService);
+  private registroApi = inject(RegistroOcorrenciaApiService);
 
   titulo = signal('');
-  categoria = signal('Calçadas e vias');
+  categorias = signal<Category[]>([]);
+  categoriasStatus = signal<CategoriesStatus>('idle');
+  categoriaId = signal<number | null>(null);
+  categoriaSelecionada = computed(
+    () =>
+      this.categorias().find(item => item.id === this.categoriaId()) ?? null,
+  );
   descricao = signal('');
   photo = signal<OccurrencePhotoPreview | null>(null);
   showConfirmModal = signal(false);
@@ -451,6 +584,22 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
 
   location = signal<CurrentLocationInfo>(LOADING_LOCATION);
   localizacaoCapturada = computed(() => this.location().status === 'located');
+  regionCheck = signal<RegionCheckState>({status: 'idle'});
+  registroLiberado = computed(
+    () =>
+      this.localizacaoCapturada() && this.regionCheck().status === 'allowed',
+  );
+
+  categoriaHabilitada = computed(
+    () => this.registroLiberado() && this.categorias().length > 0,
+  );
+
+  preflightPending = signal(false);
+  registrationError = signal<string | null>(null);
+
+  private regionSubscription?: Subscription;
+  private categoriesSubscription?: Subscription;
+  private preflightSubscription?: Subscription;
 
   private locationRequestId = 0;
   private isDestroyed = false;
@@ -461,12 +610,21 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
 
   ngOnDestroy() {
     this.isDestroyed = true;
+    this.regionSubscription?.unsubscribe();
+    this.categoriesSubscription?.unsubscribe();
+    this.preflightSubscription?.unsubscribe();
     this.revokeCurrentPhotoUrl();
   }
 
   async capturarLocalizacao(): Promise<void> {
     const requestId = ++this.locationRequestId;
     this.location.set(LOADING_LOCATION);
+    this.regionSubscription?.unsubscribe();
+    this.regionCheck.set({status: 'idle'});
+    this.resetCategorias();
+    this.preflightSubscription?.unsubscribe();
+    this.preflightPending.set(false);
+    this.registrationError.set(null);
 
     let outcome: GeolocationOutcome;
     try {
@@ -498,6 +656,81 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
       coordinates: outcome.coordinates,
       errorMessage: null,
     });
+
+    this.verificarRegiao(requestId, {latitude, longitude});
+  }
+
+  private verificarRegiao(
+    requestId: number,
+    coordinates: {latitude: number; longitude: number},
+  ): void {
+    this.regionCheck.set({status: 'checking'});
+
+    const isCurrent = () =>
+      !this.isDestroyed && requestId === this.locationRequestId;
+
+    this.regionSubscription = this.regioes
+      .verifyCoordinates(coordinates)
+      .pipe(take(1))
+      .subscribe({
+        next: verification => {
+          if (!isCurrent()) {
+            return;
+          }
+          this.regionCheck.set(toRegionCheckState(verification));
+          if (verification.allowed) {
+            this.carregarCategorias();
+          }
+        },
+        error: () => {
+          if (isCurrent()) {
+            this.regionCheck.set({
+              status: 'blocked',
+              neighborhood: null,
+              message: REGION_CHECK_UNAVAILABLE_MESSAGE,
+            });
+          }
+        },
+      });
+  }
+
+  carregarCategorias(preselectFirst = true): void {
+    if (!this.registroLiberado()) {
+      return;
+    }
+    this.categoriesSubscription?.unsubscribe();
+    this.categoriasStatus.set('loading');
+
+    this.categoriesSubscription = this.categoriasApi
+      .listActive()
+      .pipe(take(1))
+      .subscribe({
+        next: categories => {
+          this.categorias.set(categories);
+          this.categoriaId.set(
+            preselectFirst ? (categories[0]?.id ?? null) : null,
+          );
+          this.categoriasStatus.set('loaded');
+        },
+        error: () => {
+          this.categorias.set([]);
+          this.categoriaId.set(null);
+          this.categoriasStatus.set('error');
+        },
+      });
+  }
+
+  selecionarCategoria(value: string): void {
+    const id = Number(value);
+    const exists = this.categorias().some(item => item.id === id);
+    this.categoriaId.set(exists ? id : null);
+  }
+
+  private resetCategorias(): void {
+    this.categoriesSubscription?.unsubscribe();
+    this.categorias.set([]);
+    this.categoriaId.set(null);
+    this.categoriasStatus.set('idle');
   }
 
   onPhotoSelected(event: Event) {
@@ -524,10 +757,63 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
 
   openConfirmModal(event: Event) {
     event.preventDefault();
-    if (!this.localizacaoCapturada()) {
+    const coordinates = this.location().coordinates;
+    if (!this.registroLiberado() || this.preflightPending() || !coordinates) {
       return;
     }
-    this.showConfirmModal.set(true);
+
+    const categoryId = this.categoriaId();
+    if (categoryId === null) {
+      this.registrationError.set(CATEGORY_REQUIRED_MESSAGE);
+      return;
+    }
+
+    this.registrationError.set(null);
+    this.preflightPending.set(true);
+    this.preflightSubscription?.unsubscribe();
+    this.preflightSubscription = this.registroApi
+      .preflight({
+        latitude: coordinates.latitude,
+        longitude: coordinates.longitude,
+        categoryId,
+      })
+      .pipe(take(1))
+      .subscribe({
+        next: () => {
+          this.preflightPending.set(false);
+          this.showConfirmModal.set(true);
+        },
+        error: (error: unknown) => {
+          this.preflightPending.set(false);
+          this.handlePreflightError(error);
+        },
+      });
+  }
+
+  private handlePreflightError(error: unknown): void {
+    const status = error instanceof HttpErrorResponse ? error.status : 0;
+    const body: unknown =
+      error instanceof HttpErrorResponse ? error.error : null;
+
+    if (status === 400 || status === 404) {
+      this.registrationError.set(
+        readMessage(body) ?? CATEGORY_UNAVAILABLE_MESSAGE,
+      );
+      this.carregarCategorias(false);
+      return;
+    }
+
+    if (status === 422) {
+      this.resetCategorias();
+      this.regionCheck.set({
+        status: 'blocked',
+        neighborhood: readNeighborhood(body),
+        message: readMessage(body) ?? REGION_CHECK_UNAVAILABLE_MESSAGE,
+      });
+      return;
+    }
+
+    this.registrationError.set(PREFLIGHT_UNAVAILABLE_MESSAGE);
   }
 
   closeConfirmModal() {
@@ -536,13 +822,14 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
 
   confirmRegistration() {
     const coordinates = this.location().coordinates;
-    if (!coordinates) {
+    if (!coordinates || !this.registroLiberado()) {
       return;
     }
 
     const payload: OccurrenceDraft = {
       titulo: this.titulo(),
-      categoria: this.categoria(),
+      categoriaId: this.categoriaId(),
+      categoria: this.categoriaSelecionada()?.name ?? '',
       descricao: this.descricao(),
       localizacao: {
         latitude: coordinates.latitude,
@@ -582,4 +869,43 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
   protected readTextareaValue(event: Event): string {
     return (event.target as HTMLTextAreaElement).value;
   }
+}
+
+function toRegionCheckState(
+  verification: RegionVerification,
+): RegionCheckState {
+  const neighborhood = verification.location?.neighborhood ?? null;
+  if (verification.allowed) {
+    return {
+      status: 'allowed',
+      neighborhood,
+      regionName: verification.region.name,
+    };
+  }
+  return {status: 'blocked', neighborhood, message: verification.message};
+}
+
+function readMessage(body: unknown): string | null {
+  if (typeof body === 'object' && body !== null && 'message' in body) {
+    const {message} = body;
+    if (typeof message === 'string' && message.trim()) {
+      return message;
+    }
+  }
+  return null;
+}
+
+function readNeighborhood(body: unknown): string | null {
+  if (typeof body === 'object' && body !== null && 'location' in body) {
+    const {location} = body;
+    if (
+      typeof location === 'object' &&
+      location !== null &&
+      'neighborhood' in location &&
+      typeof location.neighborhood === 'string'
+    ) {
+      return location.neighborhood;
+    }
+  }
+  return null;
 }

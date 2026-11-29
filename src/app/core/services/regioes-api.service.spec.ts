@@ -44,4 +44,75 @@ describe('RegioesApiService', () => {
     expect(request.request.body).toEqual({isActive: false});
     request.flush({id: 1, isActive: false});
   });
+
+  describe('verifyCoordinates', () => {
+    const coordinates = {latitude: -15.7633, longitude: -47.8706};
+    const location = {
+      neighborhood: 'Asa Norte',
+      municipality: 'Brasília',
+      state: 'Distrito Federal',
+      displayAddress: 'Asa Norte, Brasília - DF',
+    };
+
+    it('posts the coordinates to the check endpoint and emits the allowed result', () => {
+      const allowed = {
+        allowed: true,
+        region: {
+          id: 1,
+          providerId: '123',
+          name: 'Asa Norte',
+          municipality: 'Brasília',
+          state: 'Distrito Federal',
+          isActive: true,
+        },
+        location,
+      };
+      let result: unknown;
+
+      service.verifyCoordinates(coordinates).subscribe(value => {
+        result = value;
+      });
+
+      const request = http.expectOne('/api/regions/check');
+      expect(request.request.method).toBe('POST');
+      expect(request.request.body).toEqual({
+        latitude: -15.7633,
+        longitude: -47.8706,
+      });
+      request.flush(allowed);
+      expect(result).toEqual(allowed);
+    });
+
+    it('emits the blocked result with reason and message unchanged', () => {
+      const blocked = {
+        allowed: false,
+        reason: 'REGION_NOT_ATTENDED',
+        message: 'O bairro não está atendido ou a região está inativa.',
+        location,
+      };
+      let result: unknown;
+
+      service.verifyCoordinates(coordinates).subscribe(value => {
+        result = value;
+      });
+
+      http.expectOne('/api/regions/check').flush(blocked);
+      expect(result).toEqual(blocked);
+    });
+
+    it('propagates HTTP errors to the subscriber', () => {
+      let status: number | undefined;
+
+      service.verifyCoordinates(coordinates).subscribe({
+        error: (error: {status: number}) => {
+          status = error.status;
+        },
+      });
+
+      http
+        .expectOne('/api/regions/check')
+        .flush(null, {status: 503, statusText: 'Service Unavailable'});
+      expect(status).toBe(503);
+    });
+  });
 });
