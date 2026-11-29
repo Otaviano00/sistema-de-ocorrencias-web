@@ -23,6 +23,10 @@ import {
   RegioesApiService,
   RegionVerification,
 } from '../../core/services/regioes-api.service';
+import {
+  CreatedOccurrence,
+  OcorrenciasApiService,
+} from '../../core/services/ocorrencias-api.service';
 import {RegistroOcorrenciaApiService} from '../../core/services/registro-ocorrencia-api.service';
 import {SidebarComponent} from '../../shared/components/sidebar/sidebar.component';
 
@@ -54,15 +58,6 @@ export interface CurrentLocationInfo {
 export interface OccurrencePhotoPreview {
   fileName: string;
   previewUrl: string;
-}
-
-export interface OccurrenceDraft {
-  titulo: string;
-  categoriaId: number | null;
-  categoria: string;
-  descricao: string;
-  localizacao: {latitude: number; longitude: number};
-  photoName?: string;
 }
 
 const LOCATION_ERROR_MESSAGES: Record<GeolocationErrorCode, string> = {
@@ -551,9 +546,12 @@ const LOADING_LOCATION: CurrentLocationInfo = Object.freeze({
             <button
               type="button"
               (click)="confirmRegistration()"
-              class="bg-emerald-800 hover:bg-emerald-900 text-white font-semibold px-5 py-2.5 rounded-lg text-sm transition cursor-pointer"
+              [disabled]="registrationPending()"
+              class="bg-emerald-800 hover:bg-emerald-900 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold px-5 py-2.5 rounded-lg text-sm transition cursor-pointer"
             >
-              Confirmar registro
+              {{
+                registrationPending() ? 'Registrando...' : 'Confirmar registro'
+              }}
             </button>
           </div>
         </div>
@@ -567,6 +565,7 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
   private regioes = inject(RegioesApiService);
   private categoriasApi = inject(CategoriasApiService);
   private registroApi = inject(RegistroOcorrenciaApiService);
+  private ocorrenciasApi = inject(OcorrenciasApiService);
 
   titulo = signal('');
   categorias = signal<Category[]>([]);
@@ -579,8 +578,8 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
   descricao = signal('');
   photo = signal<OccurrencePhotoPreview | null>(null);
   showConfirmModal = signal(false);
-  // Costura de integração para a HU01.4, que enviará o registro ao backend.
-  registroConfirmado = signal<OccurrenceDraft | null>(null);
+  registroConfirmado = signal<CreatedOccurrence | null>(null);
+  registrationPending = signal(false);
 
   location = signal<CurrentLocationInfo>(LOADING_LOCATION);
   localizacaoCapturada = computed(() => this.location().status === 'located');
@@ -600,6 +599,7 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
   private regionSubscription?: Subscription;
   private categoriesSubscription?: Subscription;
   private preflightSubscription?: Subscription;
+  private registrationSubscription?: Subscription;
 
   private locationRequestId = 0;
   private isDestroyed = false;
@@ -613,6 +613,7 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
     this.regionSubscription?.unsubscribe();
     this.categoriesSubscription?.unsubscribe();
     this.preflightSubscription?.unsubscribe();
+    this.registrationSubscription?.unsubscribe();
     this.revokeCurrentPhotoUrl();
   }
 
@@ -817,30 +818,48 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
   }
 
   closeConfirmModal() {
-    this.showConfirmModal.set(false);
+    if (!this.registrationPending()) this.showConfirmModal.set(false);
   }
 
   confirmRegistration() {
     const coordinates = this.location().coordinates;
-    if (!coordinates || !this.registroLiberado()) {
+    const categoryId = this.categoriaId();
+    if (
+      !coordinates ||
+      categoryId === null ||
+      !this.registroLiberado() ||
+      this.registrationPending()
+    ) {
       return;
     }
 
-    const payload: OccurrenceDraft = {
-      titulo: this.titulo(),
-      categoriaId: this.categoriaId(),
-      categoria: this.categoriaSelecionada()?.name ?? '',
-      descricao: this.descricao(),
-      localizacao: {
+    this.registrationPending.set(true);
+    this.registrationError.set(null);
+    this.registrationSubscription?.unsubscribe();
+    this.registrationSubscription = this.ocorrenciasApi
+      .create({
+        title: this.titulo(),
+        description: this.descricao(),
         latitude: coordinates.latitude,
         longitude: coordinates.longitude,
-      },
-      photoName: this.photo()?.fileName,
-    };
-
-    this.registroConfirmado.set(payload);
-    this.showConfirmModal.set(false);
-    void this.router.navigate(['/acompanhamentos']);
+        categoryId,
+      })
+      .pipe(take(1))
+      .subscribe({
+        next: occurrence => {
+          this.registrationPending.set(false);
+          this.registroConfirmado.set(occurrence);
+          this.showConfirmModal.set(false);
+          void this.router.navigate(['/mapa', occurrence.id]);
+        },
+        error: (error: unknown) => {
+          this.registrationPending.set(false);
+          this.registrationError.set(
+            readRegistrationError(error) ??
+              'Não foi possível registrar a ocorrência. Tente novamente.',
+          );
+        },
+      });
   }
 
   goToMap() {
@@ -893,6 +912,11 @@ function readMessage(body: unknown): string | null {
     }
   }
   return null;
+}
+
+function readRegistrationError(error: unknown): string | null {
+  if (!(error instanceof HttpErrorResponse)) return null;
+  return readMessage(error.error);
 }
 
 function readNeighborhood(body: unknown): string | null {
