@@ -29,6 +29,7 @@ import {
 } from '../../core/services/ocorrencias-api.service';
 import {RegistroOcorrenciaApiService} from '../../core/services/registro-ocorrencia-api.service';
 import {SidebarComponent} from '../../shared/components/sidebar/sidebar.component';
+import {AccountMenuComponent} from '../../shared/components/account-menu/account-menu.component';
 
 export type RegionCheckState =
   | {status: 'idle'}
@@ -81,7 +82,7 @@ const LOADING_LOCATION: CurrentLocationInfo = Object.freeze({
 
 @Component({
   selector: 'app-registrar-ocorrencia-page',
-  imports: [SidebarComponent],
+  imports: [SidebarComponent, AccountMenuComponent],
   template: `
     <div class="flex h-screen bg-gray-50 text-slate-800 overflow-hidden">
       <app-sidebar activeItem="registrar" />
@@ -102,22 +103,7 @@ const LOADING_LOCATION: CurrentLocationInfo = Object.freeze({
             <span class="truncate">Plataforma de participação cidadã</span>
           </div>
 
-          <div class="flex items-center gap-4 shrink-0">
-            <button
-              type="button"
-              (click)="navigateTo('/acompanhamentos')"
-              class="text-sm text-gray-600 hover:text-slate-900 transition cursor-pointer"
-            >
-              Área do cidadão
-            </button>
-            <button
-              type="button"
-              (click)="navigateTo('/login')"
-              class="bg-gray-100 hover:bg-gray-200 border border-gray-200 text-slate-800 text-xs font-medium px-3.5 py-2 rounded-lg transition cursor-pointer"
-            >
-              Minha conta · Cidadão
-            </button>
-          </div>
+          <app-account-menu />
         </header>
 
         <!-- Conteúdo Principal -->

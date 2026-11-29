@@ -1,4 +1,4 @@
-import {Component, computed, output, signal} from '@angular/core';
+import {Component, computed, input, output, signal} from '@angular/core';
 
 export interface RegisterPayload {
   fullName: string;
@@ -173,10 +173,15 @@ export interface RegisterPayload {
         <!-- Botão Principal -->
         <button
           type="submit"
-          class="w-full bg-emerald-800 hover:bg-emerald-900 text-white font-semibold py-3 px-4 rounded-lg text-sm shadow-xs transition flex items-center justify-center gap-2 cursor-pointer mt-2"
+          [disabled]="submitting()"
+          class="w-full bg-emerald-800 hover:bg-emerald-900 disabled:opacity-60 text-white font-semibold py-3 px-4 rounded-lg text-sm shadow-xs transition flex items-center justify-center gap-2 cursor-pointer mt-2"
         >
-          <span>Criar minha conta</span>
-          <span aria-hidden="true">→</span>
+          <span>{{
+            submitting() ? 'Criando conta...' : 'Criar minha conta'
+          }}</span>
+          @if (!submitting()) {
+            <span aria-hidden="true">→</span>
+          }
         </button>
       </form>
 
@@ -207,6 +212,7 @@ export interface RegisterPayload {
   `,
 })
 export class RegisterFormComponent {
+  submitting = input(false);
   fullName = signal('');
   email = signal('');
   password = signal('');

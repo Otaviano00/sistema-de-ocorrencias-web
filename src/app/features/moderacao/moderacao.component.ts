@@ -6,6 +6,7 @@ import {
   OcorrenciasApiService,
 } from '../../core/services/ocorrencias-api.service';
 import {SidebarComponent} from '../../shared/components/sidebar/sidebar.component';
+import {AccountMenuComponent} from '../../shared/components/account-menu/account-menu.component';
 import {ModerationDetailComponent} from './components/moderation-detail/moderation-detail.component';
 import {ModerationMetricsComponent} from './components/moderation-metrics/moderation-metrics.component';
 import {
@@ -20,6 +21,7 @@ import {
     ModerationMetricsComponent,
     PendingTableComponent,
     ModerationDetailComponent,
+    AccountMenuComponent,
   ],
   template: `
     <div class="flex h-screen bg-gray-50 text-slate-800 overflow-hidden">
@@ -30,9 +32,7 @@ import {
         >
           <span class="text-sm font-medium"
             >Plataforma de participação cidadã</span
-          ><span class="bg-gray-100 text-xs px-3 py-2 rounded-lg"
-            >Conta de moderador</span
-          >
+          ><app-account-menu />
         </header>
         <main class="flex-1 p-8 max-w-7xl mx-auto w-full flex flex-col">
           <div class="mb-6">

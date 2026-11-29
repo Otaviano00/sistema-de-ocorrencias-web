@@ -1,4 +1,4 @@
-import {Component, output, signal} from '@angular/core';
+import {Component, input, output, signal} from '@angular/core';
 
 export interface LoginCredentials {
   email: string;
@@ -87,10 +87,15 @@ export interface LoginCredentials {
         <!-- Botão Principal -->
         <button
           type="submit"
-          class="w-full bg-emerald-800 hover:bg-emerald-900 text-white font-semibold py-3 px-4 rounded-lg text-sm shadow-xs transition flex items-center justify-center gap-2 cursor-pointer"
+          [disabled]="submitting()"
+          class="w-full bg-emerald-800 hover:bg-emerald-900 disabled:opacity-60 text-white font-semibold py-3 px-4 rounded-lg text-sm shadow-xs transition flex items-center justify-center gap-2 cursor-pointer"
         >
-          <span>Entrar na minha conta</span>
-          <span aria-hidden="true">→</span>
+          <span>{{
+            submitting() ? 'Entrando...' : 'Entrar na minha conta'
+          }}</span>
+          @if (!submitting()) {
+            <span aria-hidden="true">→</span>
+          }
         </button>
       </form>
 
@@ -125,6 +130,7 @@ export interface LoginCredentials {
   `,
 })
 export class LoginFormComponent {
+  submitting = input(false);
   email = signal('');
   password = signal('');
   rememberMe = signal(false);

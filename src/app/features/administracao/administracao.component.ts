@@ -2,6 +2,7 @@
 import {Component} from '@angular/core';
 import {CommonModule} from '@angular/common';
 import {SidebarComponent} from '../../shared/components/sidebar/sidebar.component';
+import {AccountMenuComponent} from '../../shared/components/account-menu/account-menu.component';
 import {AdminHeaderComponent} from './components/admin-header/admin-header.component';
 import {CategoriasManagerComponent} from './components/categorias-manager/categorias-manager.component';
 import {RegioesManagerComponent} from './components/regioes-manager/regioes-manager.component';
@@ -14,6 +15,7 @@ import {RegioesManagerComponent} from './components/regioes-manager/regioes-mana
     AdminHeaderComponent,
     CategoriasManagerComponent,
     RegioesManagerComponent,
+    AccountMenuComponent,
   ],
   template: `
     <div class="flex h-screen bg-gray-50 text-slate-800 overflow-hidden">
@@ -33,16 +35,7 @@ import {RegioesManagerComponent} from './components/regioes-manager/regioes-mana
             <span class="text-gray-300">|</span>
             <span>Plataforma de participação cidadã</span>
           </div>
-          <div class="flex items-center gap-6">
-            <span class="text-sm text-gray-600 cursor-pointer hover:text-black"
-              >Área restrita</span
-            >
-            <div
-              class="bg-gray-100 text-slate-800 text-xs font-medium px-3 py-2 rounded-lg flex items-center gap-2 border border-gray-200"
-            >
-              Conta de administrador
-            </div>
-          </div>
+          <app-account-menu />
         </header>
 
         <!-- Corpo da Página -->

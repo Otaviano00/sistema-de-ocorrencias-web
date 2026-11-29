@@ -1,9 +1,10 @@
 import {HttpInterceptorFn} from '@angular/common/http';
 import {inject} from '@angular/core';
+import {SessionService} from '../services/session.service';
 import {API_URL} from '../tokens/api-url.token';
 
 export const authInterceptor: HttpInterceptorFn = (request, next) => {
-  const token = localStorage.getItem('access_token');
+  const token = inject(SessionService).getToken();
   const apiOrigin = new URL(inject(API_URL)).origin;
   let requestOrigin: string;
 
