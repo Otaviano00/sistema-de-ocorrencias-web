@@ -6,6 +6,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import {HttpErrorResponse} from '@angular/common/http';
 import {Router} from '@angular/router';
 import {Subscription, take} from 'rxjs';
 import {
@@ -22,6 +23,7 @@ import {
   RegioesApiService,
   RegionVerification,
 } from '../../core/services/regioes-api.service';
+import {RegistroOcorrenciaApiService} from '../../core/services/registro-ocorrencia-api.service';
 import {SidebarComponent} from '../../shared/components/sidebar/sidebar.component';
 
 export type RegionCheckState =
@@ -31,6 +33,12 @@ export type RegionCheckState =
   | {status: 'blocked'; neighborhood: string | null; message: string};
 
 export type CategoriesStatus = 'idle' | 'loading' | 'loaded' | 'error';
+
+export const CATEGORY_REQUIRED_MESSAGE = 'Selecione uma categoria.';
+export const CATEGORY_UNAVAILABLE_MESSAGE =
+  'A categoria selecionada não está mais disponível.';
+export const PREFLIGHT_UNAVAILABLE_MESSAGE =
+  'Não foi possível validar o registro agora. Tente novamente.';
 
 export const REGION_CHECK_UNAVAILABLE_MESSAGE =
   'Não foi possível verificar a região agora: serviço indisponível. Tente novamente.';
@@ -402,6 +410,15 @@ const LOADING_LOCATION: CurrentLocationInfo = Object.freeze({
                 }
               </div>
 
+              @if (registrationError(); as errorMessage) {
+                <p
+                  role="alert"
+                  class="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3.5 py-2.5"
+                >
+                  {{ errorMessage }}
+                </p>
+              }
+
               <div class="flex items-center justify-end gap-3 pt-2">
                 <button
                   type="button"
@@ -413,7 +430,7 @@ const LOADING_LOCATION: CurrentLocationInfo = Object.freeze({
 
                 <button
                   type="submit"
-                  [disabled]="!registroLiberado()"
+                  [disabled]="!registroLiberado() || preflightPending()"
                   class="bg-emerald-800 hover:bg-emerald-900 disabled:hover:bg-emerald-800 text-white font-semibold px-5 py-2.5 rounded-lg text-sm transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   Confirmar
@@ -549,6 +566,7 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
   private geolocalizacao = inject(GeolocalizacaoService);
   private regioes = inject(RegioesApiService);
   private categoriasApi = inject(CategoriasApiService);
+  private registroApi = inject(RegistroOcorrenciaApiService);
 
   titulo = signal('');
   categorias = signal<Category[]>([]);
@@ -576,8 +594,12 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
     () => this.registroLiberado() && this.categorias().length > 0,
   );
 
+  preflightPending = signal(false);
+  registrationError = signal<string | null>(null);
+
   private regionSubscription?: Subscription;
   private categoriesSubscription?: Subscription;
+  private preflightSubscription?: Subscription;
 
   private locationRequestId = 0;
   private isDestroyed = false;
@@ -590,6 +612,7 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
     this.isDestroyed = true;
     this.regionSubscription?.unsubscribe();
     this.categoriesSubscription?.unsubscribe();
+    this.preflightSubscription?.unsubscribe();
     this.revokeCurrentPhotoUrl();
   }
 
@@ -599,6 +622,9 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
     this.regionSubscription?.unsubscribe();
     this.regionCheck.set({status: 'idle'});
     this.resetCategorias();
+    this.preflightSubscription?.unsubscribe();
+    this.preflightPending.set(false);
+    this.registrationError.set(null);
 
     let outcome: GeolocationOutcome;
     try {
@@ -668,7 +694,7 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
       });
   }
 
-  carregarCategorias(): void {
+  carregarCategorias(preselectFirst = true): void {
     if (!this.registroLiberado()) {
       return;
     }
@@ -681,7 +707,9 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
       .subscribe({
         next: categories => {
           this.categorias.set(categories);
-          this.categoriaId.set(categories[0]?.id ?? null);
+          this.categoriaId.set(
+            preselectFirst ? (categories[0]?.id ?? null) : null,
+          );
           this.categoriasStatus.set('loaded');
         },
         error: () => {
@@ -729,10 +757,63 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
 
   openConfirmModal(event: Event) {
     event.preventDefault();
-    if (!this.registroLiberado()) {
+    const coordinates = this.location().coordinates;
+    if (!this.registroLiberado() || this.preflightPending() || !coordinates) {
       return;
     }
-    this.showConfirmModal.set(true);
+
+    const categoryId = this.categoriaId();
+    if (categoryId === null) {
+      this.registrationError.set(CATEGORY_REQUIRED_MESSAGE);
+      return;
+    }
+
+    this.registrationError.set(null);
+    this.preflightPending.set(true);
+    this.preflightSubscription?.unsubscribe();
+    this.preflightSubscription = this.registroApi
+      .preflight({
+        latitude: coordinates.latitude,
+        longitude: coordinates.longitude,
+        categoryId,
+      })
+      .pipe(take(1))
+      .subscribe({
+        next: () => {
+          this.preflightPending.set(false);
+          this.showConfirmModal.set(true);
+        },
+        error: (error: unknown) => {
+          this.preflightPending.set(false);
+          this.handlePreflightError(error);
+        },
+      });
+  }
+
+  private handlePreflightError(error: unknown): void {
+    const status = error instanceof HttpErrorResponse ? error.status : 0;
+    const body: unknown =
+      error instanceof HttpErrorResponse ? error.error : null;
+
+    if (status === 400 || status === 404) {
+      this.registrationError.set(
+        readMessage(body) ?? CATEGORY_UNAVAILABLE_MESSAGE,
+      );
+      this.carregarCategorias(false);
+      return;
+    }
+
+    if (status === 422) {
+      this.resetCategorias();
+      this.regionCheck.set({
+        status: 'blocked',
+        neighborhood: readNeighborhood(body),
+        message: readMessage(body) ?? REGION_CHECK_UNAVAILABLE_MESSAGE,
+      });
+      return;
+    }
+
+    this.registrationError.set(PREFLIGHT_UNAVAILABLE_MESSAGE);
   }
 
   closeConfirmModal() {
@@ -802,4 +883,29 @@ function toRegionCheckState(
     };
   }
   return {status: 'blocked', neighborhood, message: verification.message};
+}
+
+function readMessage(body: unknown): string | null {
+  if (typeof body === 'object' && body !== null && 'message' in body) {
+    const {message} = body;
+    if (typeof message === 'string' && message.trim()) {
+      return message;
+    }
+  }
+  return null;
+}
+
+function readNeighborhood(body: unknown): string | null {
+  if (typeof body === 'object' && body !== null && 'location' in body) {
+    const {location} = body;
+    if (
+      typeof location === 'object' &&
+      location !== null &&
+      'neighborhood' in location &&
+      typeof location.neighborhood === 'string'
+    ) {
+      return location.neighborhood;
+    }
+  }
+  return null;
 }
