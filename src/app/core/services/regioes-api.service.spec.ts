@@ -82,5 +82,22 @@ describe('RegioesApiService', () => {
       request.flush(allowed);
       expect(result).toEqual(allowed);
     });
+
+    it('emits the blocked result with reason and message unchanged', () => {
+      const blocked = {
+        allowed: false,
+        reason: 'REGION_NOT_ATTENDED',
+        message: 'O bairro não está atendido ou a região está inativa.',
+        location,
+      };
+      let result: unknown;
+
+      service.verifyCoordinates(coordinates).subscribe(value => {
+        result = value;
+      });
+
+      http.expectOne('/api/regions/check').flush(blocked);
+      expect(result).toEqual(blocked);
+    });
   });
 });
