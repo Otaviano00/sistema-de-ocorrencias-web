@@ -1,11 +1,26 @@
-import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
-import { SidebarComponent } from '../../shared/components/sidebar/sidebar.component';
+import {
+  Component,
+  OnDestroy,
+  OnInit,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
+import {Router} from '@angular/router';
+import {
+  DeviceCoordinates,
+  GeolocalizacaoService,
+  GeolocationErrorCode,
+  GeolocationOutcome,
+} from '../../core/services/geolocalizacao.service';
+import {SidebarComponent} from '../../shared/components/sidebar/sidebar.component';
 
 export interface CurrentLocationInfo {
   label: string;
   coordsText: string;
-  status: 'loading' | 'located' | 'fallback';
+  status: 'loading' | 'located' | 'error';
+  coordinates: DeviceCoordinates | null;
+  errorMessage: string | null;
 }
 
 export interface OccurrencePhotoPreview {
@@ -17,22 +32,45 @@ export interface OccurrenceDraft {
   titulo: string;
   categoria: string;
   descricao: string;
-  localizacao: string;
+  localizacao: {latitude: number; longitude: number};
   photoName?: string;
 }
+
+const LOCATION_ERROR_MESSAGES: Record<GeolocationErrorCode, string> = {
+  PERMISSION_DENIED:
+    'Permissão de localização negada. Autorize o acesso nas configurações do navegador e tente novamente.',
+  POSITION_UNAVAILABLE:
+    'Não foi possível obter sua localização agora. Verifique o GPS ou a conexão e tente novamente.',
+  TIMEOUT: 'A obtenção da localização demorou demais. Tente novamente.',
+  UNSUPPORTED: 'Seu navegador não oferece suporte à geolocalização.',
+  INVALID_COORDINATES:
+    'O dispositivo retornou coordenadas inválidas. Tente novamente.',
+};
+
+const LOADING_LOCATION: CurrentLocationInfo = Object.freeze({
+  label: 'Obtendo localização',
+  coordsText: 'Capturando coordenadas do dispositivo...',
+  status: 'loading',
+  coordinates: null,
+  errorMessage: null,
+});
 
 @Component({
   selector: 'app-registrar-ocorrencia-page',
   imports: [SidebarComponent],
   template: `
     <div class="flex h-screen bg-gray-50 text-slate-800 overflow-hidden">
-      <app-sidebar activeItem="registrar" (navigate)="navigateTo($event)" />
+      <app-sidebar activeItem="registrar" />
 
       <div class="flex-1 flex flex-col min-w-0">
         <!-- Topbar -->
-        <header class="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-6 lg:px-8 shrink-0">
+        <header
+          class="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-6 lg:px-8 shrink-0"
+        >
           <div class="flex items-center gap-3 text-sm text-gray-600 min-w-0">
-            <span class="flex items-center gap-1.5 font-semibold text-slate-900 whitespace-nowrap">
+            <span
+              class="flex items-center gap-1.5 font-semibold text-slate-900 whitespace-nowrap"
+            >
               <span aria-hidden="true">📍</span>
               <span>{{ location().label }}</span>
             </span>
@@ -61,16 +99,23 @@ export interface OccurrenceDraft {
         <!-- Conteúdo Principal -->
         <main class="flex-1 p-6 lg:p-8 overflow-y-auto">
           <div class="max-w-3xl mx-auto">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+            <div
+              class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6"
+            >
               <div>
-                <span class="text-[11px] font-bold text-emerald-800 uppercase tracking-wider block mb-1">
+                <span
+                  class="text-[11px] font-bold text-emerald-800 uppercase tracking-wider block mb-1"
+                >
                   Participação cidadã
                 </span>
-                <h1 class="text-2xl lg:text-3xl font-extrabold text-slate-900 tracking-tight">
+                <h1
+                  class="text-2xl lg:text-3xl font-extrabold text-slate-900 tracking-tight"
+                >
                   Registrar ocorrência
                 </h1>
                 <p class="text-xs sm:text-sm text-gray-500 mt-1">
-                  A ocorrência será vinculada automaticamente à sua localização atual.
+                  A ocorrência será vinculada automaticamente à sua localização
+                  atual.
                 </p>
               </div>
 
@@ -84,26 +129,46 @@ export interface OccurrenceDraft {
             </div>
 
             <!-- Banner da Localização Atual -->
-            <div class="bg-emerald-50/70 border border-emerald-200/80 rounded-2xl p-4 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div
+              class="bg-emerald-50/70 border border-emerald-200/80 rounded-2xl p-4 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              aria-live="polite"
+              [attr.aria-busy]="location().status === 'loading'"
+            >
               <div class="flex items-start gap-3">
                 <span class="text-base mt-0.5" aria-hidden="true">📍</span>
                 <div>
                   <p class="text-xs font-bold text-emerald-950">
-                    Localização atual: {{ location().label }}
+                    {{ location().label }}
                   </p>
-                  <p class="text-[11px] text-emerald-800 mt-0.5">
-                    {{ location().coordsText }}
-                  </p>
+                  @if (location().status === 'error') {
+                    <p class="text-[11px] text-rose-700 mt-0.5">
+                      {{ location().errorMessage }}
+                    </p>
+                  } @else {
+                    <p class="text-[11px] text-emerald-800 mt-0.5">
+                      {{ location().coordsText }}
+                    </p>
+                  }
                 </div>
               </div>
 
-              <button
-                type="button"
-                (click)="detectCurrentLocation()"
-                class="text-xs font-semibold text-emerald-800 hover:text-emerald-950 underline-offset-2 hover:underline cursor-pointer shrink-0"
-              >
-                Atualizar localização
-              </button>
+              @if (location().status === 'error') {
+                <button
+                  type="button"
+                  (click)="capturarLocalizacao()"
+                  class="text-xs font-semibold text-rose-700 hover:text-rose-900 underline-offset-2 hover:underline cursor-pointer shrink-0"
+                >
+                  Tentar novamente
+                </button>
+              } @else if (location().status === 'located') {
+                <button
+                  type="button"
+                  (click)="capturarLocalizacao()"
+                  class="text-xs font-semibold text-emerald-800 hover:text-emerald-950 underline-offset-2 hover:underline cursor-pointer shrink-0"
+                >
+                  Atualizar localização
+                </button>
+              }
             </div>
 
             <!-- Formulário de Registro -->
@@ -112,7 +177,10 @@ export interface OccurrenceDraft {
               class="bg-white border border-gray-200 rounded-2xl p-6 shadow-2xs space-y-5"
             >
               <div class="flex flex-col gap-1.5">
-                <label for="occ-titulo" class="text-xs font-bold text-slate-800">
+                <label
+                  for="occ-titulo"
+                  class="text-xs font-bold text-slate-800"
+                >
                   Título da ocorrência
                 </label>
                 <input
@@ -127,7 +195,10 @@ export interface OccurrenceDraft {
               </div>
 
               <div class="flex flex-col gap-1.5">
-                <label for="occ-categoria" class="text-xs font-bold text-slate-800">
+                <label
+                  for="occ-categoria"
+                  class="text-xs font-bold text-slate-800"
+                >
                   Categoria
                 </label>
                 <select
@@ -139,12 +210,17 @@ export interface OccurrenceDraft {
                   <option value="Calçadas e vias">Calçadas e vias</option>
                   <option value="Iluminação pública">Iluminação pública</option>
                   <option value="Coleta e limpeza">Coleta e limpeza</option>
-                  <option value="Áreas verdes e praças">Áreas verdes e praças</option>
+                  <option value="Áreas verdes e praças">
+                    Áreas verdes e praças
+                  </option>
                 </select>
               </div>
 
               <div class="flex flex-col gap-1.5">
-                <label for="occ-descricao" class="text-xs font-bold text-slate-800">
+                <label
+                  for="occ-descricao"
+                  class="text-xs font-bold text-slate-800"
+                >
                   Descrição
                 </label>
                 <textarea
@@ -161,7 +237,10 @@ export interface OccurrenceDraft {
               <!-- Foto (Opcional) -->
               <div class="flex flex-col gap-2">
                 <div class="flex items-center justify-between">
-                  <label for="occ-foto" class="text-xs font-bold text-slate-800">
+                  <label
+                    for="occ-foto"
+                    class="text-xs font-bold text-slate-800"
+                  >
                     Foto da ocorrência
                   </label>
                   <span class="text-[11px] text-gray-400">Opcional</span>
@@ -188,7 +267,9 @@ export interface OccurrenceDraft {
                 </label>
 
                 @if (photo(); as currentPhoto) {
-                  <div class="bg-gray-50 border border-gray-200 rounded-xl p-3 flex items-center justify-between gap-3">
+                  <div
+                    class="bg-gray-50 border border-gray-200 rounded-xl p-3 flex items-center justify-between gap-3"
+                  >
                     <div class="flex items-center gap-3 min-w-0">
                       <img
                         [src]="currentPhoto.previewUrl"
@@ -196,7 +277,9 @@ export interface OccurrenceDraft {
                         class="w-12 h-12 rounded-lg object-cover border border-gray-200 shrink-0"
                       />
                       <div class="min-w-0">
-                        <p class="text-xs font-semibold text-slate-900 truncate">
+                        <p
+                          class="text-xs font-semibold text-slate-900 truncate"
+                        >
                           {{ currentPhoto.fileName }}
                         </p>
                         <p class="text-[11px] text-emerald-700">Foto anexada</p>
@@ -225,7 +308,8 @@ export interface OccurrenceDraft {
 
                 <button
                   type="submit"
-                  class="bg-emerald-800 hover:bg-emerald-900 text-white font-semibold px-5 py-2.5 rounded-lg text-sm transition cursor-pointer"
+                  [disabled]="!localizacaoCapturada()"
+                  class="bg-emerald-800 hover:bg-emerald-900 disabled:hover:bg-emerald-800 text-white font-semibold px-5 py-2.5 rounded-lg text-sm transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   Confirmar
                 </button>
@@ -244,43 +328,74 @@ export interface OccurrenceDraft {
         aria-modal="true"
         aria-labelledby="confirm-modal-title"
       >
-        <div class="bg-white border border-gray-200 rounded-2xl max-w-lg w-full p-6 shadow-xl space-y-5 max-h-[90vh] overflow-y-auto">
+        <div
+          class="bg-white border border-gray-200 rounded-2xl max-w-lg w-full p-6 shadow-xl space-y-5 max-h-[90vh] overflow-y-auto"
+        >
           <div>
-            <span class="text-[11px] font-bold text-emerald-800 uppercase tracking-wider block mb-1">
+            <span
+              class="text-[11px] font-bold text-emerald-800 uppercase tracking-wider block mb-1"
+            >
               Revisão do registro
             </span>
-            <h2 id="confirm-modal-title" class="text-xl font-extrabold text-slate-900">
+            <h2
+              id="confirm-modal-title"
+              class="text-xl font-extrabold text-slate-900"
+            >
               Revise e confirme sua ocorrência
             </h2>
             <p class="text-xs text-gray-500 mt-1">
-              Confira os dados abaixo antes de confirmar o pedido de registro na sua localização atual.
+              Confira os dados abaixo antes de confirmar o pedido de registro na
+              sua localização atual.
             </p>
           </div>
 
-          <div class="bg-gray-50 border border-gray-200/80 rounded-xl p-4 space-y-3 text-sm">
+          <div
+            class="bg-gray-50 border border-gray-200/80 rounded-xl p-4 space-y-3 text-sm"
+          >
             <div>
-              <span class="text-[11px] font-semibold text-gray-400 uppercase block">Título</span>
+              <span
+                class="text-[11px] font-semibold text-gray-400 uppercase block"
+                >Título</span
+              >
               <p class="font-semibold text-slate-900">{{ titulo() }}</p>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <span class="text-[11px] font-semibold text-gray-400 uppercase block">Categoria</span>
+                <span
+                  class="text-[11px] font-semibold text-gray-400 uppercase block"
+                  >Categoria</span
+                >
                 <p class="font-medium text-slate-800">{{ categoria() }}</p>
               </div>
               <div>
-                <span class="text-[11px] font-semibold text-gray-400 uppercase block">Localização atual</span>
-                <p class="font-medium text-slate-800">{{ location().label }}</p>
+                <span
+                  class="text-[11px] font-semibold text-gray-400 uppercase block"
+                  >Localização atual</span
+                >
+                <p class="font-medium text-slate-800">
+                  {{ location().coordsText }}
+                </p>
               </div>
             </div>
 
             <div>
-              <span class="text-[11px] font-semibold text-gray-400 uppercase block">Descrição</span>
-              <p class="text-gray-700 text-xs leading-relaxed whitespace-pre-line">{{ descricao() }}</p>
+              <span
+                class="text-[11px] font-semibold text-gray-400 uppercase block"
+                >Descrição</span
+              >
+              <p
+                class="text-gray-700 text-xs leading-relaxed whitespace-pre-line"
+              >
+                {{ descricao() }}
+              </p>
             </div>
 
             <div>
-              <span class="text-[11px] font-semibold text-gray-400 uppercase block mb-1">Foto</span>
+              <span
+                class="text-[11px] font-semibold text-gray-400 uppercase block mb-1"
+                >Foto</span
+              >
               @if (photo(); as currentPhoto) {
                 <div class="flex items-center gap-3">
                   <img
@@ -293,7 +408,9 @@ export interface OccurrenceDraft {
                   </span>
                 </div>
               } @else {
-                <p class="text-xs text-gray-500">Nenhuma foto anexada (opcional).</p>
+                <p class="text-xs text-gray-500">
+                  Nenhuma foto anexada (opcional).
+                </p>
               }
             </div>
           </div>
@@ -318,66 +435,69 @@ export interface OccurrenceDraft {
         </div>
       </div>
     }
-  `
+  `,
 })
 export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
   private router = inject(Router);
+  private geolocalizacao = inject(GeolocalizacaoService);
 
   titulo = signal('');
   categoria = signal('Calçadas e vias');
   descricao = signal('');
   photo = signal<OccurrencePhotoPreview | null>(null);
   showConfirmModal = signal(false);
+  // Costura de integração para a HU01.4, que enviará o registro ao backend.
+  registroConfirmado = signal<OccurrenceDraft | null>(null);
 
-  location = signal<CurrentLocationInfo>({
-    label: 'Brasília, DF',
-    coordsText: 'Obtendo localização atual...',
-    status: 'loading'
-  });
+  location = signal<CurrentLocationInfo>(LOADING_LOCATION);
+  localizacaoCapturada = computed(() => this.location().status === 'located');
+
+  private locationRequestId = 0;
+  private isDestroyed = false;
 
   ngOnInit() {
-    this.detectCurrentLocation();
+    void this.capturarLocalizacao();
   }
 
   ngOnDestroy() {
+    this.isDestroyed = true;
     this.revokeCurrentPhotoUrl();
   }
 
-  detectCurrentLocation() {
-    this.location.set({
-      label: 'Brasília, DF',
-      coordsText: 'Capturando localização atual...',
-      status: 'loading'
-    });
+  async capturarLocalizacao(): Promise<void> {
+    const requestId = ++this.locationRequestId;
+    this.location.set(LOADING_LOCATION);
 
-    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+    let outcome: GeolocationOutcome;
+    try {
+      outcome = await this.geolocalizacao.obterLocalizacaoAtual();
+    } catch {
+      outcome = {ok: false, code: 'POSITION_UNAVAILABLE'};
+    }
+
+    if (this.isDestroyed || requestId !== this.locationRequestId) {
+      return;
+    }
+
+    if (!outcome.ok) {
       this.location.set({
-        label: 'Brasília, DF',
-        coordsText: 'Localização padrão (Brasília, DF)',
-        status: 'fallback'
+        label: 'Localização indisponível',
+        coordsText: '',
+        status: 'error',
+        coordinates: null,
+        errorMessage: LOCATION_ERROR_MESSAGES[outcome.code],
       });
       return;
     }
 
-    navigator.geolocation.getCurrentPosition(
-      pos => {
-        const lat = pos.coords.latitude.toFixed(5);
-        const lng = pos.coords.longitude.toFixed(5);
-        this.location.set({
-          label: 'Localização atual (Brasília, DF)',
-          coordsText: `Lat ${lat}, Lng ${lng}`,
-          status: 'located'
-        });
-      },
-      () => {
-        this.location.set({
-          label: 'Brasília, DF',
-          coordsText: 'Permissão não concedida · Usando localização padrão (Brasília, DF)',
-          status: 'fallback'
-        });
-      },
-      { enableHighAccuracy: true, timeout: 8000 }
-    );
+    const {latitude, longitude} = outcome.coordinates;
+    this.location.set({
+      label: 'Localização atual',
+      coordsText: `Lat ${latitude.toFixed(5)}, Lng ${longitude.toFixed(5)}`,
+      status: 'located',
+      coordinates: outcome.coordinates,
+      errorMessage: null,
+    });
   }
 
   onPhotoSelected(event: Event) {
@@ -391,7 +511,7 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
     const previewUrl = URL.createObjectURL(file);
     this.photo.set({
       fileName: file.name,
-      previewUrl
+      previewUrl,
     });
 
     inputEl.value = '';
@@ -404,6 +524,9 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
 
   openConfirmModal(event: Event) {
     event.preventDefault();
+    if (!this.localizacaoCapturada()) {
+      return;
+    }
     this.showConfirmModal.set(true);
   }
 
@@ -412,25 +535,33 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
   }
 
   confirmRegistration() {
+    const coordinates = this.location().coordinates;
+    if (!coordinates) {
+      return;
+    }
+
     const payload: OccurrenceDraft = {
       titulo: this.titulo(),
       categoria: this.categoria(),
       descricao: this.descricao(),
-      localizacao: `${this.location().label} (${this.location().coordsText})`,
-      photoName: this.photo()?.fileName
+      localizacao: {
+        latitude: coordinates.latitude,
+        longitude: coordinates.longitude,
+      },
+      photoName: this.photo()?.fileName,
     };
 
-    console.log('Ocorrência confirmada:', payload);
+    this.registroConfirmado.set(payload);
     this.showConfirmModal.set(false);
-    this.router.navigate(['/acompanhamentos']);
+    void this.router.navigate(['/acompanhamentos']);
   }
 
   goToMap() {
-    this.router.navigate(['/mapa']);
+    void this.router.navigate(['/mapa']);
   }
 
   navigateTo(route: string) {
-    this.router.navigate([route]);
+    void this.router.navigate([route]);
   }
 
   private revokeCurrentPhotoUrl() {
