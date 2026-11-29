@@ -7,7 +7,7 @@ import {
   signal,
 } from '@angular/core';
 import {Router} from '@angular/router';
-import {firstValueFrom} from 'rxjs';
+import {Subscription, take} from 'rxjs';
 import {
   DeviceCoordinates,
   GeolocalizacaoService,
@@ -371,7 +371,7 @@ const LOADING_LOCATION: CurrentLocationInfo = Object.freeze({
 
                 <button
                   type="submit"
-                  [disabled]="!localizacaoCapturada()"
+                  [disabled]="!registroLiberado()"
                   class="bg-emerald-800 hover:bg-emerald-900 disabled:hover:bg-emerald-800 text-white font-semibold px-5 py-2.5 rounded-lg text-sm transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   Confirmar
@@ -516,6 +516,12 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
   location = signal<CurrentLocationInfo>(LOADING_LOCATION);
   localizacaoCapturada = computed(() => this.location().status === 'located');
   regionCheck = signal<RegionCheckState>({status: 'idle'});
+  registroLiberado = computed(
+    () =>
+      this.localizacaoCapturada() && this.regionCheck().status === 'allowed',
+  );
+
+  private regionSubscription?: Subscription;
 
   private locationRequestId = 0;
   private isDestroyed = false;
@@ -526,12 +532,14 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
 
   ngOnDestroy() {
     this.isDestroyed = true;
+    this.regionSubscription?.unsubscribe();
     this.revokeCurrentPhotoUrl();
   }
 
   async capturarLocalizacao(): Promise<void> {
     const requestId = ++this.locationRequestId;
     this.location.set(LOADING_LOCATION);
+    this.regionSubscription?.unsubscribe();
     this.regionCheck.set({status: 'idle'});
 
     let outcome: GeolocationOutcome;
@@ -565,33 +573,37 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
       errorMessage: null,
     });
 
-    await this.verificarRegiao(requestId, {latitude, longitude});
+    this.verificarRegiao(requestId, {latitude, longitude});
   }
 
-  private async verificarRegiao(
+  private verificarRegiao(
     requestId: number,
     coordinates: {latitude: number; longitude: number},
-  ): Promise<void> {
+  ): void {
     this.regionCheck.set({status: 'checking'});
 
-    let next: RegionCheckState;
-    try {
-      const verification = await firstValueFrom(
-        this.regioes.verifyCoordinates(coordinates),
-      );
-      next = toRegionCheckState(verification);
-    } catch {
-      next = {
-        status: 'blocked',
-        neighborhood: null,
-        message: REGION_CHECK_UNAVAILABLE_MESSAGE,
-      };
-    }
+    const isCurrent = () =>
+      !this.isDestroyed && requestId === this.locationRequestId;
 
-    if (this.isDestroyed || requestId !== this.locationRequestId) {
-      return;
-    }
-    this.regionCheck.set(next);
+    this.regionSubscription = this.regioes
+      .verifyCoordinates(coordinates)
+      .pipe(take(1))
+      .subscribe({
+        next: verification => {
+          if (isCurrent()) {
+            this.regionCheck.set(toRegionCheckState(verification));
+          }
+        },
+        error: () => {
+          if (isCurrent()) {
+            this.regionCheck.set({
+              status: 'blocked',
+              neighborhood: null,
+              message: REGION_CHECK_UNAVAILABLE_MESSAGE,
+            });
+          }
+        },
+      });
   }
 
   onPhotoSelected(event: Event) {
@@ -618,7 +630,7 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
 
   openConfirmModal(event: Event) {
     event.preventDefault();
-    if (!this.localizacaoCapturada()) {
+    if (!this.registroLiberado()) {
       return;
     }
     this.showConfirmModal.set(true);
@@ -630,7 +642,7 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
 
   confirmRegistration() {
     const coordinates = this.location().coordinates;
-    if (!coordinates) {
+    if (!coordinates || !this.registroLiberado()) {
       return;
     }
 
