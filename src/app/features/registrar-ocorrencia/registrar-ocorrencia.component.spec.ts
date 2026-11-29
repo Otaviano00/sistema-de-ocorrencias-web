@@ -1,6 +1,6 @@
 import {ComponentFixture, TestBed} from '@angular/core/testing';
 import {provideRouter, Router} from '@angular/router';
-import {of, Subject} from 'rxjs';
+import {of, Subject, throwError} from 'rxjs';
 import {
   GeolocalizacaoService,
   GeolocationOutcome,
@@ -318,6 +318,19 @@ describe('RegistrarOcorrenciaPageComponent', () => {
       expect(element().textContent).toContain(
         'O bairro não está atendido ou a região está inativa.',
       );
+      expect(findButton('Tentar novamente')).toBeTruthy();
+    });
+
+    it('bloqueia com serviço indisponível quando a verificação falha', async () => {
+      regioes.verifyCoordinates.mockReturnValue(
+        throwError(() => new Error('503')),
+      );
+
+      fixture.detectChanges();
+      await settle();
+
+      expect(component.regionCheck().status).toBe('blocked');
+      expect(element().textContent).toContain('serviço indisponível');
       expect(findButton('Tentar novamente')).toBeTruthy();
     });
   });
