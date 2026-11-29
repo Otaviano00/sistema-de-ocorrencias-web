@@ -14,6 +14,7 @@ import {
   RegioesApiService,
   RegionVerification,
 } from '../../core/services/regioes-api.service';
+import {OcorrenciasApiService} from '../../core/services/ocorrencias-api.service';
 import {RegistroOcorrenciaApiService} from '../../core/services/registro-ocorrencia-api.service';
 import {RegistrarOcorrenciaPageComponent} from './registrar-ocorrencia.component';
 
@@ -25,6 +26,7 @@ describe('RegistrarOcorrenciaPageComponent', () => {
   const regioes = {verifyCoordinates: vi.fn()};
   const categoriasApi = {listActive: vi.fn()};
   const registroApi = {preflight: vi.fn()};
+  const ocorrenciasApi = {create: vi.fn()};
 
   const activeCategories: Category[] = [
     {id: 3, name: 'Drenagem', isActive: true},
@@ -76,6 +78,7 @@ describe('RegistrarOcorrenciaPageComponent', () => {
         location: verifiedLocation,
       }),
     );
+    ocorrenciasApi.create.mockReturnValue(of({id: 9, status: 'PENDING'}));
 
     await TestBed.configureTestingModule({
       imports: [RegistrarOcorrenciaPageComponent],
@@ -85,6 +88,7 @@ describe('RegistrarOcorrenciaPageComponent', () => {
         {provide: RegioesApiService, useValue: regioes},
         {provide: CategoriasApiService, useValue: categoriasApi},
         {provide: RegistroOcorrenciaApiService, useValue: registroApi},
+        {provide: OcorrenciasApiService, useValue: ocorrenciasApi},
       ],
     }).compileComponents();
 
@@ -227,8 +231,10 @@ describe('RegistrarOcorrenciaPageComponent', () => {
     expect(submitButton().disabled).toBe(true);
   });
 
-  it('mostra as coordenadas na revisão e confirma o registro', async () => {
+  it('mostra a revisão e cria somente após a confirmação do servidor', async () => {
     await render();
+    component.titulo.set('Buraco na via');
+    component.descricao.set('Próximo ao semáforo.');
 
     component.openConfirmModal(new Event('submit'));
     fixture.detectChanges();
@@ -236,16 +242,57 @@ describe('RegistrarOcorrenciaPageComponent', () => {
     expect(element().querySelector('[role="dialog"]')?.textContent).toContain(
       'Lat -15.79390',
     );
+    expect(ocorrenciasApi.create).not.toHaveBeenCalled();
 
     component.confirmRegistration();
 
-    expect(component.registroConfirmado()).toEqual(
-      expect.objectContaining({
-        localizacao: {latitude: -15.7939, longitude: -47.8828},
-      }),
-    );
-    expect(router.navigate).toHaveBeenCalledWith(['/acompanhamentos']);
+    expect(ocorrenciasApi.create).toHaveBeenCalledExactlyOnceWith({
+      title: 'Buraco na via',
+      description: 'Próximo ao semáforo.',
+      latitude: -15.7939,
+      longitude: -47.8828,
+      categoryId: 3,
+    });
+    expect(component.registroConfirmado()).toEqual({id: 9, status: 'PENDING'});
+    expect(router.navigate).toHaveBeenCalledWith(['/mapa', 9]);
     expect(component.showConfirmModal()).toBe(false);
+  });
+
+  it('bloqueia um segundo envio enquanto a confirmação está pendente', async () => {
+    const pending = new Subject<{id: number; status: string}>();
+    ocorrenciasApi.create.mockReturnValue(pending);
+    await render();
+    component.openConfirmModal(new Event('submit'));
+    fixture.detectChanges();
+
+    component.confirmRegistration();
+    component.confirmRegistration();
+    fixture.detectChanges();
+
+    expect(ocorrenciasApi.create).toHaveBeenCalledTimes(1);
+    expect(component.registrationPending()).toBe(true);
+  });
+
+  it('mantém a revisão aberta e não anuncia sucesso quando o POST falha', async () => {
+    ocorrenciasApi.create.mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 401,
+            error: {message: 'Sessão inválida.'},
+          }),
+      ),
+    );
+    await render();
+    component.openConfirmModal(new Event('submit'));
+
+    component.confirmRegistration();
+    fixture.detectChanges();
+
+    expect(component.registroConfirmado()).toBeNull();
+    expect(component.showConfirmModal()).toBe(true);
+    expect(component.registrationError()).toBe('Sessão inválida.');
+    expect(router.navigate).not.toHaveBeenCalled();
   });
 
   it('descarta uma captura antiga que resolve depois da nova', async () => {
@@ -547,8 +594,8 @@ describe('RegistrarOcorrenciaPageComponent', () => {
       );
 
       component.confirmRegistration();
-      expect(component.registroConfirmado()).toEqual(
-        expect.objectContaining({categoriaId: 5, categoria: 'Iluminação'}),
+      expect(ocorrenciasApi.create).toHaveBeenCalledWith(
+        expect.objectContaining({categoryId: 5}),
       );
     });
 
