@@ -615,5 +615,21 @@ describe('RegistrarOcorrenciaPageComponent', () => {
       });
       expect(component.showConfirmModal()).toBe(true);
     });
+
+    it('bloqueia novo envio enquanto o preflight está pendente', async () => {
+      registroApi.preflight.mockReturnValue(new Subject());
+
+      fixture.detectChanges();
+      await settle();
+
+      component.openConfirmModal(new Event('submit'));
+      fixture.detectChanges();
+
+      expect(component.showConfirmModal()).toBe(false);
+      expect(submitButton().disabled).toBe(true);
+
+      component.openConfirmModal(new Event('submit'));
+      expect(registroApi.preflight).toHaveBeenCalledTimes(1);
+    });
   });
 });
