@@ -289,5 +289,18 @@ describe('RegistrarOcorrenciaPageComponent', () => {
       expect(component.regionCheck().status).toBe('checking');
       expect(element().textContent).toContain('Verificando região...');
     });
+
+    it('mostra o bairro e a região atendida quando liberada', async () => {
+      fixture.detectChanges();
+      await settle();
+
+      expect(component.regionCheck()).toEqual({
+        status: 'allowed',
+        neighborhood: 'Asa Norte',
+        regionName: 'Asa Norte',
+      });
+      expect(element().textContent).toContain('Bairro identificado: Asa Norte');
+      expect(element().textContent).toContain('Região atendida: Asa Norte');
+    });
   });
 });
