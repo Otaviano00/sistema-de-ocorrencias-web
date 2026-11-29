@@ -2,6 +2,10 @@ import {ComponentFixture, TestBed} from '@angular/core/testing';
 import {provideRouter, Router} from '@angular/router';
 import {of, Subject, throwError} from 'rxjs';
 import {
+  CategoriasApiService,
+  Category,
+} from '../../core/services/categorias-api.service';
+import {
   GeolocalizacaoService,
   GeolocationOutcome,
 } from '../../core/services/geolocalizacao.service';
@@ -17,6 +21,12 @@ describe('RegistrarOcorrenciaPageComponent', () => {
   let router: Router;
   const geolocalizacao = {obterLocalizacaoAtual: vi.fn()};
   const regioes = {verifyCoordinates: vi.fn()};
+  const categoriasApi = {listActive: vi.fn()};
+
+  const activeCategories: Category[] = [
+    {id: 3, name: 'Drenagem', isActive: true},
+    {id: 5, name: 'Iluminação', isActive: true},
+  ];
 
   const located: GeolocationOutcome = {
     ok: true,
@@ -54,6 +64,7 @@ describe('RegistrarOcorrenciaPageComponent', () => {
     vi.clearAllMocks();
     geolocalizacao.obterLocalizacaoAtual.mockResolvedValue(located);
     regioes.verifyCoordinates.mockReturnValue(of(allowedVerification));
+    categoriasApi.listActive.mockReturnValue(of(activeCategories));
 
     await TestBed.configureTestingModule({
       imports: [RegistrarOcorrenciaPageComponent],
@@ -61,6 +72,7 @@ describe('RegistrarOcorrenciaPageComponent', () => {
         provideRouter([]),
         {provide: GeolocalizacaoService, useValue: geolocalizacao},
         {provide: RegioesApiService, useValue: regioes},
+        {provide: CategoriasApiService, useValue: categoriasApi},
       ],
     }).compileComponents();
 
@@ -446,6 +458,38 @@ describe('RegistrarOcorrenciaPageComponent', () => {
       expect(submitButton().disabled).toBe(true);
       component.openConfirmModal(new Event('submit'));
       expect(component.showConfirmModal()).toBe(false);
+    });
+  });
+
+  describe('escolha da categoria', () => {
+    async function settle() {
+      for (let i = 0; i < 10; i++) {
+        await Promise.resolve();
+      }
+      fixture.detectChanges();
+    }
+
+    function categorySelect(): HTMLSelectElement {
+      const select = element().querySelector('#occ-categoria');
+      if (!select) {
+        throw new Error('Seletor de categoria não encontrado');
+      }
+      return select as HTMLSelectElement;
+    }
+
+    it('aguarda a verificação da região antes de carregar categorias', async () => {
+      regioes.verifyCoordinates.mockReturnValue(
+        new Subject<RegionVerification>(),
+      );
+
+      fixture.detectChanges();
+      await settle();
+
+      expect(categoriasApi.listActive).not.toHaveBeenCalled();
+      expect(categorySelect().disabled).toBe(true);
+      expect(element().textContent).toContain(
+        'Aguardando a verificação da região.',
+      );
     });
   });
 });
