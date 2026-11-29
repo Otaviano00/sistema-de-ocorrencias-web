@@ -346,5 +346,22 @@ describe('RegistrarOcorrenciaPageComponent', () => {
       expect(regioes.verifyCoordinates).not.toHaveBeenCalled();
       expect(component.regionCheck()).toEqual({status: 'idle'});
     });
+
+    it('captura e verifica novamente ao tentar de novo após bloqueio', async () => {
+      regioes.verifyCoordinates
+        .mockReturnValueOnce(of(blockedVerification))
+        .mockReturnValueOnce(of(allowedVerification));
+
+      fixture.detectChanges();
+      await settle();
+      expect(component.regionCheck().status).toBe('blocked');
+
+      findButton('Tentar novamente')?.click();
+      await settle();
+
+      expect(geolocalizacao.obterLocalizacaoAtual).toHaveBeenCalledTimes(2);
+      expect(regioes.verifyCoordinates).toHaveBeenCalledTimes(2);
+      expect(component.regionCheck().status).toBe('allowed');
+    });
   });
 });
