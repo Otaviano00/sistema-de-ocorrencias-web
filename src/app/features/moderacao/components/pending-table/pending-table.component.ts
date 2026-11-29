@@ -1,150 +1,64 @@
-import {Component, signal} from '@angular/core';
-import {CommonModule} from '@angular/common';
+import {Component, input, output} from '@angular/core';
+
+export interface ModerationRow {
+  id: number;
+  title: string;
+  category: string;
+  region: string;
+  status: 'PENDING' | 'CONCLUDED';
+  validated: boolean;
+}
 
 @Component({
   selector: 'app-pending-table',
-  imports: [CommonModule],
   template: `
     <div
-      class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm flex flex-col justify-between h-full"
+      class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm h-full"
     >
-      <div>
-        <div class="flex justify-between items-center mb-6">
-          <h2 class="text-lg font-bold text-slate-900">
-            Ocorrências pendentes
-          </h2>
-          <span
-            class="text-xs text-gray-500 cursor-pointer flex items-center gap-1 font-medium"
-          >
-            Mais recentes <span>↓</span>
-          </span>
-        </div>
-
-        <!-- Tabela -->
-        <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse">
-            <thead>
-              <tr
-                class="border-b border-gray-100 text-[11px] font-bold text-gray-400 uppercase tracking-wider"
-              >
-                <th class="pb-3 font-semibold">Ocorrência</th>
-                <th class="pb-3 font-semibold">Região</th>
-                <th class="pb-3 font-semibold text-right">Validação</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-gray-100 text-sm">
-              @for (item of ocorrencias(); track item.id) {
-                <tr
-                  class="hover:bg-gray-50/80 transition cursor-pointer"
-                  [class.bg-emerald-50/40]="item.selecionada"
+      <h2 class="text-lg font-bold text-slate-900 mb-6">
+        Ocorrências pendentes
+      </h2>
+      <table class="w-full text-left border-collapse">
+        <thead>
+          <tr class="border-b text-[11px] text-gray-400 uppercase">
+            <th class="pb-3">Ocorrência</th>
+            <th class="pb-3">Região</th>
+            <th class="pb-3 text-right">Validação</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y text-sm">
+          @for (item of occurrences(); track item.id) {
+            <tr
+              class="cursor-pointer"
+              [class.bg-emerald-50]="item.id === selectedId()"
+              (click)="selected.emit(item.id)"
+            >
+              <td class="py-3.5">
+                <span class="text-xs font-mono text-gray-400"
+                  >#{{ item.id }}</span
                 >
-                  <td class="py-3.5 pr-4">
-                    <div class="flex items-center gap-2">
-                      <span class="text-xs font-mono text-gray-400 font-bold"
-                        >#{{ item.id }}</span
-                      >
-                      <div>
-                        <p class="font-bold text-slate-900 text-sm">
-                          {{ item.titulo }}
-                        </p>
-                        <p class="text-xs text-gray-500">
-                          {{ item.categoria }}
-                        </p>
-                      </div>
-                    </div>
-                  </td>
-                  <td class="py-3.5 text-xs text-gray-600 font-medium">
-                    {{ item.regiao }}
-                  </td>
-                  <td class="py-3.5 text-right">
-                    @if (item.validada) {
-                      <span
-                        class="inline-flex items-center gap-1 text-xs font-medium bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-md"
-                      >
-                        ✓ Validada
-                      </span>
-                    } @else {
-                      <span
-                        class="inline-flex items-center gap-1 text-xs font-medium bg-amber-50 text-amber-700 px-2.5 py-1 rounded-md"
-                      >
-                        Não validada
-                      </span>
-                    }
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-      </div>
+                <p class="font-bold">{{ item.title }}</p>
+                <p class="text-xs text-gray-500">{{ item.category }}</p>
+              </td>
+              <td class="py-3.5 text-xs">{{ item.region }}</td>
+              <td class="py-3.5 text-right text-xs">
+                {{ item.validated ? 'Validada' : 'Não validada' }}
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="3" class="py-6 text-center text-gray-500">
+                Nenhuma ocorrência pendente.
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
     </div>
   `,
 })
 export class PendingTableComponent {
-  ocorrencias = signal([
-    {
-      id: '0248',
-      titulo: 'Buraco na calçada',
-      categoria: 'Calçadas e vias',
-      regiao: 'Asa Norte',
-      validada: true,
-      selecionada: true,
-    },
-    {
-      id: '0246',
-      titulo: 'Poste sem iluminação',
-      categoria: 'Iluminação pública',
-      regiao: 'Asa Norte',
-      validada: false,
-      selecionada: false,
-    },
-    {
-      id: '0244',
-      titulo: 'Lixo em área verde',
-      categoria: 'Limpeza urbana',
-      regiao: 'Asa Sul',
-      validada: false,
-      selecionada: false,
-    },
-    {
-      id: '0242',
-      titulo: 'Bueiro obstruído',
-      categoria: 'Drenagem',
-      regiao: 'Lago Norte',
-      validada: true,
-      selecionada: false,
-    },
-    {
-      id: '0241',
-      titulo: 'Rampa de acesso danificada',
-      categoria: 'Calçadas e vias',
-      regiao: 'Sudoeste',
-      validada: true,
-      selecionada: false,
-    },
-    {
-      id: '0240',
-      titulo: 'Lâmpada intermitente',
-      categoria: 'Iluminação pública',
-      regiao: 'Asa Sul',
-      validada: true,
-      selecionada: false,
-    },
-    {
-      id: '0239',
-      titulo: 'Descarte irregular de lixo',
-      categoria: 'Limpeza urbana',
-      regiao: 'Asa Norte',
-      validada: false,
-      selecionada: false,
-    },
-    {
-      id: '0238',
-      titulo: 'Pavimento danificado',
-      categoria: 'Calçadas e vias',
-      regiao: 'Asa Sul',
-      validada: true,
-      selecionada: false,
-    },
-  ]);
+  readonly occurrences = input<ModerationRow[]>([]);
+  readonly selectedId = input<number | null>(null);
+  readonly selected = output<number>();
 }
