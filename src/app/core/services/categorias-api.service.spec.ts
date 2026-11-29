@@ -62,7 +62,9 @@ describe('CategoriasApiService', () => {
       result = value;
     });
 
-    const request = http.expectOne('https://api.example.test/categories/active');
+    const request = http.expectOne(
+      'https://api.example.test/categories/active',
+    );
     expect(request.request.method).toBe('GET');
     request.flush(categories);
     expect(result).toEqual(categories);
