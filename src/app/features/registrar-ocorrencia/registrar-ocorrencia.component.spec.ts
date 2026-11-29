@@ -302,5 +302,23 @@ describe('RegistrarOcorrenciaPageComponent', () => {
       expect(element().textContent).toContain('Bairro identificado: Asa Norte');
       expect(element().textContent).toContain('Região atendida: Asa Norte');
     });
+
+    it('explica o bloqueio quando a região não é atendida', async () => {
+      regioes.verifyCoordinates.mockReturnValue(of(blockedVerification));
+
+      fixture.detectChanges();
+      await settle();
+
+      expect(component.regionCheck()).toEqual({
+        status: 'blocked',
+        neighborhood: 'Lago Sul',
+        message: 'O bairro não está atendido ou a região está inativa.',
+      });
+      expect(element().textContent).toContain('Bairro identificado: Lago Sul');
+      expect(element().textContent).toContain(
+        'O bairro não está atendido ou a região está inativa.',
+      );
+      expect(findButton('Tentar novamente')).toBeTruthy();
+    });
   });
 });
