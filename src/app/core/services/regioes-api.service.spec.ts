@@ -99,5 +99,20 @@ describe('RegioesApiService', () => {
       http.expectOne('/api/regions/check').flush(blocked);
       expect(result).toEqual(blocked);
     });
+
+    it('propagates HTTP errors to the subscriber', () => {
+      let status: number | undefined;
+
+      service.verifyCoordinates(coordinates).subscribe({
+        error: (error: {status: number}) => {
+          status = error.status;
+        },
+      });
+
+      http
+        .expectOne('/api/regions/check')
+        .flush(null, {status: 503, statusText: 'Service Unavailable'});
+      expect(status).toBe(503);
+    });
   });
 });
