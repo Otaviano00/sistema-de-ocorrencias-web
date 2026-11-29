@@ -516,5 +516,28 @@ describe('RegistrarOcorrenciaPageComponent', () => {
       expect(component.categoriaId()).toBe(3);
       expect(categorySelect().disabled).toBe(false);
     });
+
+    it('guarda a categoria escolhida e a mostra na revisão', async () => {
+      fixture.detectChanges();
+      await settle();
+
+      const select = categorySelect();
+      select.value = '5';
+      select.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+
+      expect(component.categoriaId()).toBe(5);
+
+      component.openConfirmModal(new Event('submit'));
+      fixture.detectChanges();
+      expect(element().querySelector('[role="dialog"]')?.textContent).toContain(
+        'Iluminação',
+      );
+
+      component.confirmRegistration();
+      expect(component.registroConfirmado()).toEqual(
+        expect.objectContaining({categoriaId: 5, categoria: 'Iluminação'}),
+      );
+    });
   });
 });
