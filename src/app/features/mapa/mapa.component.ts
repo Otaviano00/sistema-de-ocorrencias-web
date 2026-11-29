@@ -1,25 +1,14 @@
-import {
-  Component,
-  computed,
-  inject,
-  input,
-  linkedSignal,
-  signal,
-} from '@angular/core';
+import {Component, inject, input, OnInit, signal} from '@angular/core';
 import {Router} from '@angular/router';
+import {
+  OccurrenceDetail,
+  OccurrenceMarker,
+  OcorrenciasApiService,
+} from '../../core/services/ocorrencias-api.service';
 import {SidebarComponent} from '../../shared/components/sidebar/sidebar.component';
 import {HeaderComponent} from './components/header/header.component';
 import {MapViewComponent} from './components/map-view/map-view.component';
 import {OccurrenceDetailComponent} from './components/occurrence-detail/occurrence-detail.component';
-
-export interface OccurrenceItem {
-  id: string;
-  titulo: string;
-  descricao: string;
-  categoria: string;
-  local: string;
-  status: string;
-}
 
 @Component({
   selector: 'app-mapa-page',
@@ -32,18 +21,35 @@ export interface OccurrenceItem {
   template: `
     <div class="flex h-screen bg-gray-50 text-slate-800 overflow-hidden">
       <app-sidebar activeItem="mapa" />
-
       <div class="flex-1 flex flex-col min-w-0">
         <app-header />
-
         <main class="flex-1 p-6 overflow-y-auto">
+          @if (errorMessage()) {
+            <p role="alert" class="mb-4 text-sm text-rose-700">
+              {{ errorMessage() }}
+            </p>
+          }
           <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 h-full">
             <div class="lg:col-span-2 h-full">
-              <app-map-view (occurrenceSelected)="selectOccurrence($event)" />
+              <app-map-view
+                [markers]="markers()"
+                (occurrenceSelected)="selectOccurrence($event)"
+              />
             </div>
-
             <div class="h-full">
-              <app-occurrence-detail [ocorrencia]="activeOccurrence()" />
+              @if (activeOccurrence(); as occurrence) {
+                <app-occurrence-detail [ocorrencia]="occurrence" />
+              } @else {
+                <div
+                  class="bg-white p-5 rounded-xl border border-gray-200 text-sm text-gray-500"
+                >
+                  {{
+                    loading()
+                      ? 'Carregando ocorrência...'
+                      : 'Selecione uma ocorrência no mapa.'
+                  }}
+                </div>
+              }
             </div>
           </div>
         </main>
@@ -51,44 +57,55 @@ export interface OccurrenceItem {
     </div>
   `,
 })
-export class MapaPageComponent {
-  private router = inject(Router);
+export class MapaPageComponent implements OnInit {
+  private readonly router = inject(Router);
+  private readonly api = inject(OcorrenciasApiService);
 
-  ocorrenciaId = input<string | undefined>(undefined);
+  readonly ocorrenciaId = input<string | undefined>(undefined);
+  readonly markers = signal<OccurrenceMarker[]>([]);
+  readonly activeOccurrence = signal<OccurrenceDetail | null>(null);
+  readonly loading = signal(true);
+  readonly errorMessage = signal('');
 
-  occurrences = signal<OccurrenceItem[]>([
-    {
-      id: '0248',
-      titulo: 'Buraco na calçada',
-      descricao:
-        'A calçada está danificada próximo à faixa de pedestres da SQN 208. O buraco dificulta a passagem de cadeirantes e pedestres.',
-      categoria: 'Calçadas e vias',
-      local: 'Asa Norte • Brasília, DF',
-      status: 'Pendente',
-    },
-    {
-      id: '0246',
-      titulo: 'Poste sem iluminação',
-      descricao:
-        'Poste apagado na quadra, reduzindo a visibilidade noturna para pedestres.',
-      categoria: 'Iluminação pública',
-      local: 'Asa Norte • Brasília, DF',
-      status: 'Pendente',
-    },
-  ]);
+  ngOnInit(): void {
+    this.api.list().subscribe({
+      next: markers => {
+        this.markers.set(markers);
+        const requestedId = Number(this.ocorrenciaId());
+        const initialId =
+          Number.isInteger(requestedId) && requestedId > 0
+            ? requestedId
+            : markers[0]?.id;
+        if (initialId !== undefined) this.loadDetail(initialId);
+        else this.loading.set(false);
+      },
+      error: () => {
+        this.loading.set(false);
+        this.errorMessage.set('Não foi possível carregar as ocorrências.');
+      },
+    });
+  }
 
-  selectedId = linkedSignal(() => this.ocorrenciaId() ?? '0248');
-
-  activeOccurrence = computed<OccurrenceItem>(() => {
-    const id = this.selectedId();
-    return (
-      this.occurrences().find(item => item.id === id) ?? this.occurrences()[0]
-    );
-  });
-
-  selectOccurrence(idOrEvent: string | Event) {
-    const id = typeof idOrEvent === 'string' ? idOrEvent : '0248';
-    this.selectedId.set(id);
+  selectOccurrence(id: number): void {
+    this.loadDetail(id);
     void this.router.navigate(['/mapa', id]);
+  }
+
+  private loadDetail(id: number): void {
+    this.loading.set(true);
+    this.errorMessage.set('');
+    this.api.getById(id).subscribe({
+      next: occurrence => {
+        this.activeOccurrence.set(occurrence);
+        this.loading.set(false);
+      },
+      error: () => {
+        this.activeOccurrence.set(null);
+        this.loading.set(false);
+        this.errorMessage.set(
+          'Não foi possível carregar o detalhe da ocorrência.',
+        );
+      },
+    });
   }
 }
