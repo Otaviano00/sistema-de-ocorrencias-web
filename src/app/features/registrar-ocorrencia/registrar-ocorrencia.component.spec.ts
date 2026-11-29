@@ -673,5 +673,21 @@ describe('RegistrarOcorrenciaPageComponent', () => {
       });
       expect(submitButton().disabled).toBe(true);
     });
+
+    it('mostra erro genérico em falha inesperada e mantém a categoria', async () => {
+      registroApi.preflight.mockReturnValue(httpError(500, null));
+
+      fixture.detectChanges();
+      await settle();
+
+      component.openConfirmModal(new Event('submit'));
+      await settle();
+
+      expect(component.showConfirmModal()).toBe(false);
+      expect(element().textContent).toContain(
+        'Não foi possível validar o registro agora. Tente novamente.',
+      );
+      expect(component.categoriaId()).toBe(3);
+    });
   });
 });
