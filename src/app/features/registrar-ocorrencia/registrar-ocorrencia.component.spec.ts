@@ -1,9 +1,14 @@
 import {ComponentFixture, TestBed} from '@angular/core/testing';
 import {provideRouter, Router} from '@angular/router';
+import {of, Subject} from 'rxjs';
 import {
   GeolocalizacaoService,
   GeolocationOutcome,
 } from '../../core/services/geolocalizacao.service';
+import {
+  RegioesApiService,
+  RegionVerification,
+} from '../../core/services/regioes-api.service';
 import {RegistrarOcorrenciaPageComponent} from './registrar-ocorrencia.component';
 
 describe('RegistrarOcorrenciaPageComponent', () => {
@@ -11,21 +16,51 @@ describe('RegistrarOcorrenciaPageComponent', () => {
   let component: RegistrarOcorrenciaPageComponent;
   let router: Router;
   const geolocalizacao = {obterLocalizacaoAtual: vi.fn()};
+  const regioes = {verifyCoordinates: vi.fn()};
 
   const located: GeolocationOutcome = {
     ok: true,
     coordinates: {latitude: -15.7939, longitude: -47.8828, accuracy: 8},
   };
 
+  const verifiedLocation = {
+    neighborhood: 'Asa Norte',
+    municipality: 'Brasília',
+    state: 'Distrito Federal',
+    displayAddress: 'Asa Norte, Brasília - DF',
+  };
+
+  const allowedVerification: RegionVerification = {
+    allowed: true,
+    region: {
+      id: 1,
+      providerId: '123',
+      name: 'Asa Norte',
+      municipality: 'Brasília',
+      state: 'Distrito Federal',
+      isActive: true,
+    },
+    location: verifiedLocation,
+  };
+
+  const blockedVerification: RegionVerification = {
+    allowed: false,
+    reason: 'REGION_NOT_ATTENDED',
+    message: 'O bairro não está atendido ou a região está inativa.',
+    location: {...verifiedLocation, neighborhood: 'Lago Sul'},
+  };
+
   beforeEach(async () => {
     vi.clearAllMocks();
     geolocalizacao.obterLocalizacaoAtual.mockResolvedValue(located);
+    regioes.verifyCoordinates.mockReturnValue(of(allowedVerification));
 
     await TestBed.configureTestingModule({
       imports: [RegistrarOcorrenciaPageComponent],
       providers: [
         provideRouter([]),
         {provide: GeolocalizacaoService, useValue: geolocalizacao},
+        {provide: RegioesApiService, useValue: regioes},
       ],
     }).compileComponents();
 
@@ -230,5 +265,29 @@ describe('RegistrarOcorrenciaPageComponent', () => {
 
     expect(component.registroConfirmado()).toBeNull();
     expect(router.navigate).not.toHaveBeenCalled();
+  });
+
+  describe('verificação da região', () => {
+    async function settle() {
+      for (let i = 0; i < 10; i++) {
+        await Promise.resolve();
+      }
+      fixture.detectChanges();
+    }
+
+    it('verifica as coordenadas capturadas e mostra o carregamento', async () => {
+      const pending = new Subject<RegionVerification>();
+      regioes.verifyCoordinates.mockReturnValue(pending);
+
+      fixture.detectChanges();
+      await settle();
+
+      expect(regioes.verifyCoordinates).toHaveBeenCalledWith({
+        latitude: -15.7939,
+        longitude: -47.8828,
+      });
+      expect(component.regionCheck().status).toBe('checking');
+      expect(element().textContent).toContain('Verificando região...');
+    });
   });
 });
