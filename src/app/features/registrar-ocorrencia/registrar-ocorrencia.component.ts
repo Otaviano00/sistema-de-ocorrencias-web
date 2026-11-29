@@ -555,7 +555,8 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
   categoriasStatus = signal<CategoriesStatus>('idle');
   categoriaId = signal<number | null>(null);
   categoriaSelecionada = computed(
-    () => this.categorias().find(item => item.id === this.categoriaId()) ?? null,
+    () =>
+      this.categorias().find(item => item.id === this.categoriaId()) ?? null,
   );
   descricao = signal('');
   photo = signal<OccurrencePhotoPreview | null>(null);
