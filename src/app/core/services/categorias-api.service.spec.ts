@@ -77,4 +77,18 @@ describe('CategoriasApiService', () => {
     http.expectOne('https://api.example.test/categories/active').flush([]);
     expect(result).toEqual([]);
   });
+
+  it('propagates HTTP errors when listing active categories', () => {
+    let status: number | undefined;
+    service.listActive().subscribe({
+      error: (error: {status: number}) => {
+        status = error.status;
+      },
+    });
+
+    http
+      .expectOne('https://api.example.test/categories/active')
+      .flush(null, {status: 401, statusText: 'Unauthorized'});
+    expect(status).toBe(401);
+  });
 });
