@@ -1,3 +1,4 @@
+import {HttpErrorResponse} from '@angular/common/http';
 import {ComponentFixture, TestBed} from '@angular/core/testing';
 import {provideRouter, Router} from '@angular/router';
 import {of, Subject, throwError} from 'rxjs';
@@ -13,6 +14,7 @@ import {
   RegioesApiService,
   RegionVerification,
 } from '../../core/services/regioes-api.service';
+import {RegistroOcorrenciaApiService} from '../../core/services/registro-ocorrencia-api.service';
 import {RegistrarOcorrenciaPageComponent} from './registrar-ocorrencia.component';
 
 describe('RegistrarOcorrenciaPageComponent', () => {
@@ -22,6 +24,7 @@ describe('RegistrarOcorrenciaPageComponent', () => {
   const geolocalizacao = {obterLocalizacaoAtual: vi.fn()};
   const regioes = {verifyCoordinates: vi.fn()};
   const categoriasApi = {listActive: vi.fn()};
+  const registroApi = {preflight: vi.fn()};
 
   const activeCategories: Category[] = [
     {id: 3, name: 'Drenagem', isActive: true},
@@ -65,6 +68,14 @@ describe('RegistrarOcorrenciaPageComponent', () => {
     geolocalizacao.obterLocalizacaoAtual.mockResolvedValue(located);
     regioes.verifyCoordinates.mockReturnValue(of(allowedVerification));
     categoriasApi.listActive.mockReturnValue(of(activeCategories));
+    registroApi.preflight.mockReturnValue(
+      of({
+        allowed: true,
+        region: allowedVerification.region,
+        category: activeCategories[0],
+        location: verifiedLocation,
+      }),
+    );
 
     await TestBed.configureTestingModule({
       imports: [RegistrarOcorrenciaPageComponent],
@@ -73,6 +84,7 @@ describe('RegistrarOcorrenciaPageComponent', () => {
         {provide: GeolocalizacaoService, useValue: geolocalizacao},
         {provide: RegioesApiService, useValue: regioes},
         {provide: CategoriasApiService, useValue: categoriasApi},
+        {provide: RegistroOcorrenciaApiService, useValue: registroApi},
       ],
     }).compileComponents();
 
@@ -572,6 +584,36 @@ describe('RegistrarOcorrenciaPageComponent', () => {
       expect(categoriasApi.listActive).toHaveBeenCalledTimes(2);
       expect(component.categoriaId()).toBe(3);
       expect(categorySelect().disabled).toBe(false);
+    });
+  });
+
+  describe('preflight antes da revisão', () => {
+    async function settle() {
+      for (let i = 0; i < 10; i++) {
+        await Promise.resolve();
+      }
+      fixture.detectChanges();
+    }
+
+    function httpError(status: number, body: unknown) {
+      return throwError(
+        () => new HttpErrorResponse({status, error: body}),
+      );
+    }
+
+    it('valida no servidor e abre a revisão quando aprovado', async () => {
+      fixture.detectChanges();
+      await settle();
+
+      component.openConfirmModal(new Event('submit'));
+      fixture.detectChanges();
+
+      expect(registroApi.preflight).toHaveBeenCalledWith({
+        latitude: -15.7939,
+        longitude: -47.8828,
+        categoryId: 3,
+      });
+      expect(component.showConfirmModal()).toBe(true);
     });
   });
 });
