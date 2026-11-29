@@ -491,5 +491,16 @@ describe('RegistrarOcorrenciaPageComponent', () => {
         'Aguardando a verificação da região.',
       );
     });
+
+    it('não carrega categorias quando a região é bloqueada', async () => {
+      regioes.verifyCoordinates.mockReturnValue(of(blockedVerification));
+
+      fixture.detectChanges();
+      await settle();
+
+      expect(categoriasApi.listActive).not.toHaveBeenCalled();
+      expect(categorySelect().disabled).toBe(true);
+      expect(categorySelect().options.length).toBe(0);
+    });
   });
 });
