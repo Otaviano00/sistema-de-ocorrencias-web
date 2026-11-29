@@ -57,4 +57,22 @@ describe('RegistroOcorrenciaApiService', () => {
     request.flush(preflight);
     expect(result).toEqual(preflight);
   });
+
+  it('propagates HTTP errors from the preflight', () => {
+    let status: number | undefined;
+
+    service.preflight(payload).subscribe({
+      error: (error: {status: number}) => {
+        status = error.status;
+      },
+    });
+
+    http
+      .expectOne('/api/occurrence-registration/preflight')
+      .flush(
+        {message: 'A categoria selecionada não está ativa.'},
+        {status: 400, statusText: 'Bad Request'},
+      );
+    expect(status).toBe(400);
+  });
 });
