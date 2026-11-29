@@ -1,1 +1,21 @@
 @import 'tailwindcss';
+
+.occurrence-map .occurrence-pin {
+  border: 2px solid white;
+  border-radius: 50%;
+  box-shadow: 0 1px 4px rgb(15 23 42 / 65%);
+}
+
+.occurrence-map .occurrence-pin--pending {
+  background: #b45309;
+}
+
+.occurrence-map .occurrence-pin--concluded {
+  background: #047857;
+}
+
+.occurrence-map .occurrence-pin--selected,
+.occurrence-map .occurrence-pin:focus-visible {
+  outline: 2px solid #0f172a;
+  outline-offset: 2px;
+}
