@@ -596,9 +596,7 @@ describe('RegistrarOcorrenciaPageComponent', () => {
     }
 
     function httpError(status: number, body: unknown) {
-      return throwError(
-        () => new HttpErrorResponse({status, error: body}),
-      );
+      return throwError(() => new HttpErrorResponse({status, error: body}));
     }
 
     it('valida no servidor e abre a revisão quando aprovado', async () => {
