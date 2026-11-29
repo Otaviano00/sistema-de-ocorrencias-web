@@ -1,18 +1,24 @@
-import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
-import { Router } from '@angular/router';
-import { SidebarComponent } from '../../shared/components/sidebar/sidebar.component';
-import { HeaderComponent } from './components/header/header.component';
-import { MapViewComponent } from './components/map-view/map-view.component';
-import { OccurrenceDetailComponent } from './components/occurrence-detail/occurrence-detail.component';
+import {HttpErrorResponse} from '@angular/common/http';
+import {Component, computed, inject, input, signal} from '@angular/core';
+import {toObservable, toSignal} from '@angular/core/rxjs-interop';
+import {Router} from '@angular/router';
+import {catchError, map, of, startWith, switchMap} from 'rxjs';
+import {SidebarComponent} from '../../shared/components/sidebar/sidebar.component';
+import {HeaderComponent} from './components/header/header.component';
+import {MapViewComponent} from './components/map-view/map-view.component';
+import {OccurrenceDetailComponent} from './components/occurrence-detail/occurrence-detail.component';
+import {
+  OccurrenceDetail,
+  OccurrencePoint,
+  OccurrencesService,
+} from './occurrences.service';
 
-export interface OccurrenceItem {
-  id: string;
-  titulo: string;
-  descricao: string;
-  categoria: string;
-  local: string;
-  status: string;
-}
+type PointsState =
+  {status: 'loading' | 'error'} | {status: 'ready'; points: OccurrencePoint[]};
+
+type DetailState =
+  | {status: 'unselected' | 'loading' | 'not-found' | 'error'}
+  | {status: 'ready'; occurrence: OccurrenceDetail};
 
 @Component({
   selector: 'app-mapa-page',
@@ -20,72 +26,152 @@ export interface OccurrenceItem {
     SidebarComponent,
     HeaderComponent,
     MapViewComponent,
-    OccurrenceDetailComponent
+    OccurrenceDetailComponent,
   ],
   template: `
-    <div class="flex h-screen bg-gray-50 text-slate-800 overflow-hidden">
-      <app-sidebar activeItem="mapa" (navigate)="navigateTo($event)" />
+    <div class="relative flex h-dvh overflow-hidden bg-gray-50 text-slate-800">
+      <app-sidebar
+        id="map-navigation"
+        activeItem="mapa"
+        class="absolute inset-y-0 left-0 z-10 mt-12 overflow-y-auto lg:static lg:mt-0 lg:block"
+        [class.hidden]="!menuOpen()"
+        (navigate)="navigateTo($event)"
+      />
 
-      <div class="flex-1 flex flex-col min-w-0">
+      <div class="flex min-w-0 flex-1 flex-col">
+        <div
+          class="flex h-12 shrink-0 items-center border-b border-gray-200 bg-white px-4 lg:hidden"
+        >
+          <button
+            type="button"
+            class="rounded-md px-3 py-1.5 text-sm font-medium text-slate-800 hover:bg-gray-100"
+            aria-controls="map-navigation"
+            [attr.aria-expanded]="menuOpen()"
+            (click)="menuOpen.set(!menuOpen())"
+          >
+            Menu
+          </button>
+        </div>
         <app-header />
 
-        <main class="flex-1 p-6 overflow-y-auto">
-          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 h-full">
-            <div class="lg:col-span-2 h-full">
-              <app-map-view (occurrenceSelected)="selectOccurrence($event)" />
+        <main class="flex-1 overflow-y-auto p-3 sm:p-6">
+          <div class="grid grid-cols-1 gap-6 lg:h-full lg:grid-cols-3">
+            <div class="flex min-w-0 flex-col lg:col-span-2">
+              <app-map-view
+                class="block flex-1"
+                [points]="points()"
+                [selectedId]="selectedId()"
+                (occurrenceSelected)="selectOccurrence($event)"
+              />
+              @switch (pointsState().status) {
+                @case ('loading') {
+                  <p role="status" class="mt-2 text-sm text-slate-600">
+                    Carregando ocorrências…
+                  </p>
+                }
+                @case ('error') {
+                  <p role="status" class="mt-2 text-sm text-red-700">
+                    Não foi possível carregar os marcadores.
+                  </p>
+                }
+                @case ('ready') {
+                  @if (!points().length) {
+                    <p role="status" class="mt-2 text-sm text-slate-600">
+                      Nenhuma ocorrência para exibir no mapa.
+                    </p>
+                  }
+                }
+              }
             </div>
 
-            <div class="h-full">
-              <app-occurrence-detail [ocorrencia]="activeOccurrence()" />
+            <div class="min-w-0">
+              @let detail = detailState();
+              @if (detail.status === 'ready') {
+                <app-occurrence-detail [ocorrencia]="detail.occurrence" />
+              } @else {
+                <div
+                  role="status"
+                  class="rounded-xl border border-gray-200 bg-white p-5 text-sm text-slate-600 shadow-sm"
+                >
+                  @switch (detail.status) {
+                    @case ('unselected') {
+                      Selecione um marcador para ver os detalhes da ocorrência.
+                    }
+                    @case ('loading') {
+                      Carregando detalhes da ocorrência…
+                    }
+                    @case ('not-found') {
+                      Ocorrência não encontrada.
+                    }
+                    @case ('error') {
+                      Não foi possível carregar os detalhes da ocorrência.
+                    }
+                  }
+                </div>
+              }
             </div>
           </div>
         </main>
       </div>
     </div>
-  `
+  `,
 })
 export class MapaPageComponent {
-  private router = inject(Router);
+  private readonly router = inject(Router);
+  private readonly occurrences = inject(OccurrencesService);
 
-  ocorrenciaId = input<string | undefined>(undefined);
+  readonly menuOpen = signal(false);
+  readonly ocorrenciaId = input<string>();
+  readonly selectedId = computed(() => {
+    const value = this.ocorrenciaId();
+    if (value === undefined) return undefined;
 
-  occurrences = signal<OccurrenceItem[]>([
-    {
-      id: '0248',
-      titulo: 'Buraco na calçada',
-      descricao:
-        'A calçada está danificada próximo à faixa de pedestres da SQN 208. O buraco dificulta a passagem de cadeirantes e pedestres.',
-      categoria: 'Calçadas e vias',
-      local: 'Asa Norte • Brasília, DF',
-      status: 'Pendente'
-    },
-    {
-      id: '0246',
-      titulo: 'Poste sem iluminação',
-      descricao:
-        'Poste apagado na quadra, reduzindo a visibilidade noturna para pedestres.',
-      categoria: 'Iluminação pública',
-      local: 'Asa Norte • Brasília, DF',
-      status: 'Pendente'
-    }
-  ]);
-
-  selectedId = linkedSignal(() => this.ocorrenciaId() ?? '0248');
-
-  activeOccurrence = computed<OccurrenceItem>(() => {
-    const id = this.selectedId();
-    return (
-      this.occurrences().find(item => item.id === id) ?? this.occurrences()[0]
-    );
+    const id = Number(value);
+    return /^\d+$/.test(value) && id >= 1 && id <= 2_147_483_647 ? id : null;
   });
 
-  selectOccurrence(idOrEvent: string | Event) {
-    const id = typeof idOrEvent === 'string' ? idOrEvent : '0248';
-    this.selectedId.set(id);
-    this.router.navigate(['/mapa', id]);
+  readonly pointsState = toSignal(
+    this.occurrences.list().pipe(
+      map((points): PointsState => ({status: 'ready', points})),
+      catchError(() => of<PointsState>({status: 'error'})),
+    ),
+    {initialValue: {status: 'loading'} as PointsState},
+  );
+
+  readonly points = computed(() => {
+    const state = this.pointsState();
+    return state.status === 'ready' ? state.points : [];
+  });
+
+  readonly detailState = toSignal(
+    toObservable(this.selectedId).pipe(
+      switchMap(id => {
+        if (id === undefined) return of<DetailState>({status: 'unselected'});
+        if (id === null) return of<DetailState>({status: 'not-found'});
+
+        return this.occurrences.get(id).pipe(
+          map((occurrence): DetailState => ({status: 'ready', occurrence})),
+          startWith<DetailState>({status: 'loading'}),
+          catchError((error: unknown) =>
+            of<DetailState>({
+              status:
+                error instanceof HttpErrorResponse && error.status === 404
+                  ? 'not-found'
+                  : 'error',
+            }),
+          ),
+        );
+      }),
+    ),
+    {initialValue: {status: 'unselected'} as DetailState},
+  );
+
+  selectOccurrence(id: number) {
+    void this.router.navigate(['/mapa', id]);
   }
 
   navigateTo(route: string) {
-    this.router.navigate([route]);
+    this.menuOpen.set(false);
+    void this.router.navigate([route]);
   }
 }

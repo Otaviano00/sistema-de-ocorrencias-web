@@ -6,17 +6,18 @@ import {CommonModule} from '@angular/common';
   imports: [CommonModule],
   template: `
     <header
-      class="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-6 shrink-0"
+      class="flex min-h-16 shrink-0 items-center justify-between gap-2 border-b border-gray-200 bg-white px-4 sm:px-6"
     >
       <div class="flex items-center gap-4 text-sm text-gray-600">
         <span class="flex items-center gap-1 font-medium text-slate-900"
           >📍 Brasília, DF</span
         >
-        <span class="text-gray-300">|</span>
-        <span>Plataforma de participação cidadã</span>
+        <span class="hidden text-gray-300 xl:inline">|</span>
+        <span class="hidden xl:inline">Plataforma de participação cidadã</span>
       </div>
       <div class="flex items-center gap-4">
-        <span class="text-sm text-gray-600 cursor-pointer hover:text-black"
+        <span
+          class="hidden cursor-pointer text-sm text-gray-600 hover:text-black sm:inline"
           >Consulta pública</span
         >
         <button
