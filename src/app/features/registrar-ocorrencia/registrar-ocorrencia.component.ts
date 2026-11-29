@@ -7,13 +7,27 @@ import {
   signal,
 } from '@angular/core';
 import {Router} from '@angular/router';
+import {firstValueFrom} from 'rxjs';
 import {
   DeviceCoordinates,
   GeolocalizacaoService,
   GeolocationErrorCode,
   GeolocationOutcome,
 } from '../../core/services/geolocalizacao.service';
+import {
+  RegioesApiService,
+  RegionVerification,
+} from '../../core/services/regioes-api.service';
 import {SidebarComponent} from '../../shared/components/sidebar/sidebar.component';
+
+export type RegionCheckState =
+  | {status: 'idle'}
+  | {status: 'checking'}
+  | {status: 'allowed'; neighborhood: string | null; regionName: string}
+  | {status: 'blocked'; neighborhood: string | null; message: string};
+
+export const REGION_CHECK_UNAVAILABLE_MESSAGE =
+  'Não foi possível verificar a região agora: serviço indisponível. Tente novamente.';
 
 export interface CurrentLocationInfo {
   label: string;
@@ -170,6 +184,55 @@ const LOADING_LOCATION: CurrentLocationInfo = Object.freeze({
                 </button>
               }
             </div>
+
+            <!-- Verificação da Região -->
+            @if (regionCheck(); as check) {
+              @if (check.status !== 'idle') {
+                <div
+                  class="bg-white border border-gray-200 rounded-2xl p-4 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  aria-live="polite"
+                  [attr.aria-busy]="check.status === 'checking'"
+                >
+                  <div class="text-xs">
+                    @switch (check.status) {
+                      @case ('checking') {
+                        <p class="font-semibold text-slate-700">
+                          Verificando região...
+                        </p>
+                      }
+                      @case ('allowed') {
+                        @if (check.neighborhood) {
+                          <p class="font-bold text-emerald-950">
+                            Bairro identificado: {{ check.neighborhood }}
+                          </p>
+                        }
+                        <p class="text-emerald-800 mt-0.5">
+                          Região atendida: {{ check.regionName }}
+                        </p>
+                      }
+                      @case ('blocked') {
+                        @if (check.neighborhood) {
+                          <p class="font-bold text-slate-900">
+                            Bairro identificado: {{ check.neighborhood }}
+                          </p>
+                        }
+                        <p class="text-rose-700 mt-0.5">{{ check.message }}</p>
+                      }
+                    }
+                  </div>
+
+                  @if (check.status === 'blocked') {
+                    <button
+                      type="button"
+                      (click)="capturarLocalizacao()"
+                      class="text-xs font-semibold text-rose-700 hover:text-rose-900 underline-offset-2 hover:underline cursor-pointer shrink-0"
+                    >
+                      Tentar novamente
+                    </button>
+                  }
+                </div>
+              }
+            }
 
             <!-- Formulário de Registro -->
             <form
@@ -440,6 +503,7 @@ const LOADING_LOCATION: CurrentLocationInfo = Object.freeze({
 export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
   private router = inject(Router);
   private geolocalizacao = inject(GeolocalizacaoService);
+  private regioes = inject(RegioesApiService);
 
   titulo = signal('');
   categoria = signal('Calçadas e vias');
@@ -451,6 +515,7 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
 
   location = signal<CurrentLocationInfo>(LOADING_LOCATION);
   localizacaoCapturada = computed(() => this.location().status === 'located');
+  regionCheck = signal<RegionCheckState>({status: 'idle'});
 
   private locationRequestId = 0;
   private isDestroyed = false;
@@ -467,6 +532,7 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
   async capturarLocalizacao(): Promise<void> {
     const requestId = ++this.locationRequestId;
     this.location.set(LOADING_LOCATION);
+    this.regionCheck.set({status: 'idle'});
 
     let outcome: GeolocationOutcome;
     try {
@@ -498,6 +564,34 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
       coordinates: outcome.coordinates,
       errorMessage: null,
     });
+
+    await this.verificarRegiao(requestId, {latitude, longitude});
+  }
+
+  private async verificarRegiao(
+    requestId: number,
+    coordinates: {latitude: number; longitude: number},
+  ): Promise<void> {
+    this.regionCheck.set({status: 'checking'});
+
+    let next: RegionCheckState;
+    try {
+      const verification = await firstValueFrom(
+        this.regioes.verifyCoordinates(coordinates),
+      );
+      next = toRegionCheckState(verification);
+    } catch {
+      next = {
+        status: 'blocked',
+        neighborhood: null,
+        message: REGION_CHECK_UNAVAILABLE_MESSAGE,
+      };
+    }
+
+    if (this.isDestroyed || requestId !== this.locationRequestId) {
+      return;
+    }
+    this.regionCheck.set(next);
   }
 
   onPhotoSelected(event: Event) {
@@ -582,4 +676,18 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
   protected readTextareaValue(event: Event): string {
     return (event.target as HTMLTextAreaElement).value;
   }
+}
+
+function toRegionCheckState(
+  verification: RegionVerification,
+): RegionCheckState {
+  const neighborhood = verification.location?.neighborhood ?? null;
+  if (verification.allowed) {
+    return {
+      status: 'allowed',
+      neighborhood,
+      regionName: verification.region.name,
+    };
+  }
+  return {status: 'blocked', neighborhood, message: verification.message};
 }
