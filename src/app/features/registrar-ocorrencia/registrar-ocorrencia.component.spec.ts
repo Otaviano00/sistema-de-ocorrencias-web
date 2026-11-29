@@ -539,5 +539,18 @@ describe('RegistrarOcorrenciaPageComponent', () => {
         expect.objectContaining({categoriaId: 5, categoria: 'Iluminação'}),
       );
     });
+
+    it('informa quando nenhuma categoria está disponível', async () => {
+      categoriasApi.listActive.mockReturnValue(of([]));
+
+      fixture.detectChanges();
+      await settle();
+
+      expect(element().textContent).toContain(
+        'Nenhuma categoria disponível no momento.',
+      );
+      expect(component.categoriaId()).toBeNull();
+      expect(categorySelect().disabled).toBe(true);
+    });
   });
 });
