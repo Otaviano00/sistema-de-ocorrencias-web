@@ -363,5 +363,29 @@ describe('RegistrarOcorrenciaPageComponent', () => {
       expect(regioes.verifyCoordinates).toHaveBeenCalledTimes(2);
       expect(component.regionCheck().status).toBe('allowed');
     });
+
+    it('descarta uma verificação antiga que chega depois da nova', async () => {
+      const first = new Subject<RegionVerification>();
+      const second = new Subject<RegionVerification>();
+      regioes.verifyCoordinates
+        .mockReturnValueOnce(first)
+        .mockReturnValueOnce(second);
+
+      fixture.detectChanges();
+      await settle();
+      void component.capturarLocalizacao();
+      await settle();
+      expect(regioes.verifyCoordinates).toHaveBeenCalledTimes(2);
+
+      second.next(allowedVerification);
+      second.complete();
+      await settle();
+      expect(component.regionCheck().status).toBe('allowed');
+
+      first.next(blockedVerification);
+      first.complete();
+      await settle();
+      expect(component.regionCheck().status).toBe('allowed');
+    });
   });
 });
