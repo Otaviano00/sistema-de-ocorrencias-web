@@ -388,4 +388,27 @@ describe('RegistrarOcorrenciaPageComponent', () => {
       expect(component.regionCheck().status).toBe('allowed');
     });
   });
+
+  describe('liberação do registro pela região', () => {
+    async function settle() {
+      for (let i = 0; i < 10; i++) {
+        await Promise.resolve();
+      }
+      fixture.detectChanges();
+    }
+
+    it('bloqueia a confirmação enquanto a região é verificada', async () => {
+      regioes.verifyCoordinates.mockReturnValue(
+        new Subject<RegionVerification>(),
+      );
+
+      fixture.detectChanges();
+      await settle();
+
+      expect(component.regionCheck().status).toBe('checking');
+      expect(submitButton().disabled).toBe(true);
+      component.openConfirmModal(new Event('submit'));
+      expect(component.showConfirmModal()).toBe(false);
+    });
+  });
 });
