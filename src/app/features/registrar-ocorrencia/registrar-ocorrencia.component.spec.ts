@@ -653,5 +653,25 @@ describe('RegistrarOcorrenciaPageComponent', () => {
         expect(component.categoriaId()).toBeNull();
       },
     );
+
+    it('bloqueia a região quando o servidor rejeita a localização (422)', async () => {
+      registroApi.preflight.mockReturnValue(
+        httpError(422, blockedVerification),
+      );
+
+      fixture.detectChanges();
+      await settle();
+
+      component.openConfirmModal(new Event('submit'));
+      await settle();
+
+      expect(component.showConfirmModal()).toBe(false);
+      expect(component.regionCheck()).toEqual({
+        status: 'blocked',
+        neighborhood: 'Lago Sul',
+        message: 'O bairro não está atendido ou a região está inativa.',
+      });
+      expect(submitButton().disabled).toBe(true);
+    });
   });
 });
