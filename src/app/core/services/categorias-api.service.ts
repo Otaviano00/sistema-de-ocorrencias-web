@@ -18,6 +18,10 @@ export class CategoriasApiService {
     return this.http.get<Category[]>(this.url);
   }
 
+  listActive(): Observable<Category[]> {
+    return this.http.get<Category[]>(`${this.url}/active`);
+  }
+
   create(name: string): Observable<Category> {
     return this.http.post<Category>(this.url, {name: name.trim()});
   }
