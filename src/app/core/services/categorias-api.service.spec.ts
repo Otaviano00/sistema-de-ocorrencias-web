@@ -67,4 +67,14 @@ describe('CategoriasApiService', () => {
     request.flush(categories);
     expect(result).toEqual(categories);
   });
+
+  it('emits an empty list when there is no active category', () => {
+    let result: unknown;
+    service.listActive().subscribe(value => {
+      result = value;
+    });
+
+    http.expectOne('https://api.example.test/categories/active').flush([]);
+    expect(result).toEqual([]);
+  });
 });
