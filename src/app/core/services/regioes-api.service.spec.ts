@@ -4,6 +4,7 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import {TestBed} from '@angular/core/testing';
+import {API_URL} from '../tokens/api-url.token';
 import {RegioesApiService} from './regioes-api.service';
 
 describe('RegioesApiService', () => {
@@ -12,7 +13,11 @@ describe('RegioesApiService', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {provide: API_URL, useValue: 'http://api.test'},
+      ],
     });
     service = TestBed.inject(RegioesApiService);
     http = TestBed.inject(HttpTestingController);
@@ -22,7 +27,9 @@ describe('RegioesApiService', () => {
 
   it('searches recognized regions with the encoded query', () => {
     service.search('Asa Norte').subscribe();
-    const request = http.expectOne('/api/regions/search?q=Asa%20Norte');
+    const request = http.expectOne(
+      'http://api.test/regions/search?q=Asa%20Norte',
+    );
     expect(request.request.method).toBe('GET');
     request.flush([]);
   });
@@ -36,14 +43,24 @@ describe('RegioesApiService', () => {
         state: 'Distrito Federal',
       })
       .subscribe();
-    http.expectOne('/api/regions').flush({id: 1});
+    http.expectOne('http://api.test/regions').flush({id: 1});
 
     service.deactivate(1).subscribe();
-    const request = http.expectOne('/api/regions/1');
+    const request = http.expectOne('http://api.test/regions/1');
     expect(request.request.method).toBe('PATCH');
     expect(request.request.body).toEqual({isActive: false});
     request.flush({id: 1, isActive: false});
   });
+
+  it.each(['deactivate', 'reactivate'] as const)(
+    'updates region activity using %s',
+    action => {
+      service[action](1).subscribe();
+      const request = http.expectOne('http://api.test/regions/1');
+      expect(request.request.body).toEqual({isActive: action === 'reactivate'});
+      request.flush({id: 1, isActive: action === 'reactivate'});
+    },
+  );
 
   describe('verifyCoordinates', () => {
     const coordinates = {latitude: -15.7633, longitude: -47.8706};
@@ -54,7 +71,7 @@ describe('RegioesApiService', () => {
       displayAddress: 'Asa Norte, Brasília - DF',
     };
 
-    it('posts the coordinates to the check endpoint and emits the allowed result', () => {
+    it('posts coordinates and emits the allowed result', () => {
       const allowed = {
         allowed: true,
         region: {
@@ -68,49 +85,38 @@ describe('RegioesApiService', () => {
         location,
       };
       let result: unknown;
-
-      service.verifyCoordinates(coordinates).subscribe(value => {
-        result = value;
-      });
-
-      const request = http.expectOne('/api/regions/check');
+      service
+        .verifyCoordinates(coordinates)
+        .subscribe(value => (result = value));
+      const request = http.expectOne('http://api.test/regions/check');
       expect(request.request.method).toBe('POST');
-      expect(request.request.body).toEqual({
-        latitude: -15.7633,
-        longitude: -47.8706,
-      });
+      expect(request.request.body).toEqual(coordinates);
       request.flush(allowed);
       expect(result).toEqual(allowed);
     });
 
-    it('emits the blocked result with reason and message unchanged', () => {
+    it('emits a blocked result unchanged', () => {
       const blocked = {
         allowed: false,
         reason: 'REGION_NOT_ATTENDED',
-        message: 'O bairro não está atendido ou a região está inativa.',
+        message: 'Não atendida.',
         location,
       };
       let result: unknown;
-
-      service.verifyCoordinates(coordinates).subscribe(value => {
-        result = value;
-      });
-
-      http.expectOne('/api/regions/check').flush(blocked);
+      service
+        .verifyCoordinates(coordinates)
+        .subscribe(value => (result = value));
+      http.expectOne('http://api.test/regions/check').flush(blocked);
       expect(result).toEqual(blocked);
     });
 
-    it('propagates HTTP errors to the subscriber', () => {
+    it('propagates HTTP errors', () => {
       let status: number | undefined;
-
-      service.verifyCoordinates(coordinates).subscribe({
-        error: (error: {status: number}) => {
-          status = error.status;
-        },
-      });
-
+      service
+        .verifyCoordinates(coordinates)
+        .subscribe({error: error => (status = error.status)});
       http
-        .expectOne('/api/regions/check')
+        .expectOne('http://api.test/regions/check')
         .flush(null, {status: 503, statusText: 'Service Unavailable'});
       expect(status).toBe(503);
     });

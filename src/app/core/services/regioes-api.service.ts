@@ -1,5 +1,6 @@
 import {HttpClient, HttpParams} from '@angular/common/http';
 import {inject, Injectable} from '@angular/core';
+import {API_URL} from '../tokens/api-url.token';
 
 export interface RecognizedRegion {
   providerId: string;
@@ -47,7 +48,7 @@ export interface VerificationCoordinates {
 @Injectable({providedIn: 'root'})
 export class RegioesApiService {
   private readonly http = inject(HttpClient);
-  private readonly baseUrl = '/api/regions';
+  private readonly baseUrl = `${inject(API_URL)}/regions`;
 
   list() {
     return this.http.get<ManagedRegion[]>(this.baseUrl);
