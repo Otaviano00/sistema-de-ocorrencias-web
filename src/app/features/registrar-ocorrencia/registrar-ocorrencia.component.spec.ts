@@ -689,5 +689,19 @@ describe('RegistrarOcorrenciaPageComponent', () => {
       );
       expect(component.categoriaId()).toBe(3);
     });
+
+    it('exige uma categoria antes de validar o registro', async () => {
+      categoriasApi.listActive.mockReturnValue(of([]));
+
+      fixture.detectChanges();
+      await settle();
+
+      component.openConfirmModal(new Event('submit'));
+      fixture.detectChanges();
+
+      expect(registroApi.preflight).not.toHaveBeenCalled();
+      expect(component.showConfirmModal()).toBe(false);
+      expect(element().textContent).toContain('Selecione uma categoria.');
+    });
   });
 });
