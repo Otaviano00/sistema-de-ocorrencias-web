@@ -1,5 +1,8 @@
-import {Component, inject} from '@angular/core';
+import {HttpErrorResponse} from '@angular/common/http';
+import {Component, inject, signal} from '@angular/core';
 import {Router} from '@angular/router';
+import {AuthApiService} from '../../core/services/auth-api.service';
+import {SessionService} from '../../core/services/session.service';
 import {BrandPanelComponent} from '../../shared/components/brand-panel/brand-panel.component';
 import {
   RegisterFormComponent,
@@ -14,59 +17,84 @@ import {
       class="min-h-screen bg-[#f9fbf9] text-slate-800 flex flex-col lg:flex-row"
     >
       <app-brand-panel />
-
       <div class="flex-1 flex flex-col justify-between p-6 sm:p-8 lg:p-10">
         <div class="flex justify-end mb-6 lg:mb-0">
           <button
             type="button"
             (click)="goToMap()"
-            class="inline-flex items-center gap-1.5 text-xs font-medium text-gray-600 hover:text-slate-900 transition cursor-pointer"
+            class="text-xs font-medium text-gray-600"
           >
-            <span aria-hidden="true">←</span>
-            <span>Voltar ao mapa</span>
+            ← Voltar ao mapa
           </button>
         </div>
-
         <main class="flex-1 flex items-center justify-center py-4">
-          <app-register-form
-            (registerSubmit)="handleRegister($event)"
-            (loginClick)="goToLogin()"
-            (termsClick)="openTerms()"
-            (privacyClick)="openPrivacy()"
-            (helpClick)="openHelp()"
-          />
+          <div class="w-full max-w-md">
+            @if (error()) {
+              <p
+                role="alert"
+                class="mb-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-700"
+              >
+                {{ error() }}
+              </p>
+            }
+            <app-register-form
+              [submitting]="submitting()"
+              (registerSubmit)="handleRegister($event)"
+              (loginClick)="goToLogin()"
+              (termsClick)="openTerms()"
+              (privacyClick)="openPrivacy()"
+              (helpClick)="openHelp()"
+            />
+          </div>
         </main>
-
         <div class="hidden lg:block h-4"></div>
       </div>
     </div>
   `,
 })
 export class CadastroPageComponent {
-  private router = inject(Router);
+  private readonly router = inject(Router);
+  private readonly auth = inject(AuthApiService);
+  private readonly session = inject(SessionService);
+  readonly submitting = signal(false);
+  readonly error = signal('');
 
-  handleRegister(payload: RegisterPayload) {
-    console.log('Dados de cadastro enviados:', payload);
-    void this.router.navigate(['/mapa']);
+  handleRegister(payload: RegisterPayload): void {
+    if (this.submitting()) return;
+    this.submitting.set(true);
+    this.error.set('');
+    this.auth
+      .register({
+        name: payload.fullName.trim(),
+        email: payload.email,
+        password: payload.password,
+      })
+      .subscribe({
+        next: response => {
+          this.session.start(response.accessToken, response.user, true);
+          this.submitting.set(false);
+          void this.router.navigate(['/mapa']);
+        },
+        error: error => {
+          this.submitting.set(false);
+          this.error.set(this.message(error));
+        },
+      });
   }
 
-  goToLogin() {
+  goToLogin(): void {
     void this.router.navigate(['/login']);
   }
-
-  goToMap() {
+  goToMap(): void {
     void this.router.navigate(['/mapa']);
   }
+  openTerms(): void {}
+  openPrivacy(): void {}
+  openHelp(): void {}
 
-  openTerms() {
-    console.log('Abrir termos de uso');
-  }
-
-  openPrivacy() {
-    console.log('Abrir política de privacidade');
-  }
-
-  openHelp() {
-    console.log('Abrir canal de ajuda');
+  private message(error: unknown): string {
+    if (error instanceof HttpErrorResponse && error.status === 409)
+      return 'Este email já está cadastrado.';
+    return 'Não foi possível criar a conta. Confira os campos e tente novamente.';
   }
 }
