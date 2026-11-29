@@ -552,5 +552,26 @@ describe('RegistrarOcorrenciaPageComponent', () => {
       expect(component.categoriaId()).toBeNull();
       expect(categorySelect().disabled).toBe(true);
     });
+
+    it('mostra erro ao carregar categorias e permite recarregar', async () => {
+      categoriasApi.listActive
+        .mockReturnValueOnce(throwError(() => new Error('500')))
+        .mockReturnValueOnce(of(activeCategories));
+
+      fixture.detectChanges();
+      await settle();
+
+      expect(element().textContent).toContain(
+        'Não foi possível carregar as categorias.',
+      );
+      expect(categorySelect().disabled).toBe(true);
+
+      findButton('Recarregar categorias')?.click();
+      await settle();
+
+      expect(categoriasApi.listActive).toHaveBeenCalledTimes(2);
+      expect(component.categoriaId()).toBe(3);
+      expect(categorySelect().disabled).toBe(false);
+    });
   });
 });
