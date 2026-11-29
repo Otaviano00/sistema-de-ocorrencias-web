@@ -423,6 +423,17 @@ describe('RegistrarOcorrenciaPageComponent', () => {
       expect(component.showConfirmModal()).toBe(false);
     });
 
+    it('não confirma o registro em região bloqueada', async () => {
+      regioes.verifyCoordinates.mockReturnValue(of(blockedVerification));
+
+      fixture.detectChanges();
+      await settle();
+      component.confirmRegistration();
+
+      expect(component.registroConfirmado()).toBeNull();
+      expect(router.navigate).not.toHaveBeenCalled();
+    });
+
     it('bloqueia a confirmação quando a verificação está indisponível', async () => {
       regioes.verifyCoordinates.mockReturnValue(
         throwError(() => new Error('503')),
