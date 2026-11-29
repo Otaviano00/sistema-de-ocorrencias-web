@@ -9,6 +9,10 @@ import {
 import {Router} from '@angular/router';
 import {Subscription, take} from 'rxjs';
 import {
+  CategoriasApiService,
+  Category,
+} from '../../core/services/categorias-api.service';
+import {
   DeviceCoordinates,
   GeolocalizacaoService,
   GeolocationErrorCode,
@@ -25,6 +29,8 @@ export type RegionCheckState =
   | {status: 'checking'}
   | {status: 'allowed'; neighborhood: string | null; regionName: string}
   | {status: 'blocked'; neighborhood: string | null; message: string};
+
+export type CategoriesStatus = 'idle' | 'loading' | 'loaded' | 'error';
 
 export const REGION_CHECK_UNAVAILABLE_MESSAGE =
   'Não foi possível verificar a região agora: serviço indisponível. Tente novamente.';
@@ -44,6 +50,7 @@ export interface OccurrencePhotoPreview {
 
 export interface OccurrenceDraft {
   titulo: string;
+  categoriaId: number | null;
   categoria: string;
   descricao: string;
   localizacao: {latitude: number; longitude: number};
@@ -266,17 +273,52 @@ const LOADING_LOCATION: CurrentLocationInfo = Object.freeze({
                 </label>
                 <select
                   id="occ-categoria"
-                  [value]="categoria()"
-                  (change)="categoria.set(readSelectValue($event))"
-                  class="bg-white border border-gray-200 rounded-lg px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-700"
+                  [disabled]="!categoriaHabilitada()"
+                  (change)="selecionarCategoria(readSelectValue($event))"
+                  class="bg-white border border-gray-200 rounded-lg px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-700 disabled:bg-gray-100 disabled:cursor-not-allowed"
                 >
-                  <option value="Calçadas e vias">Calçadas e vias</option>
-                  <option value="Iluminação pública">Iluminação pública</option>
-                  <option value="Coleta e limpeza">Coleta e limpeza</option>
-                  <option value="Áreas verdes e praças">
-                    Áreas verdes e praças
-                  </option>
+                  @for (item of categorias(); track item.id) {
+                    <option
+                      [value]="item.id"
+                      [selected]="item.id === categoriaId()"
+                    >
+                      {{ item.name }}
+                    </option>
+                  }
                 </select>
+                @switch (categoriasStatus()) {
+                  @case ('idle') {
+                    <p class="text-[11px] text-gray-500">
+                      Aguardando a verificação da região.
+                    </p>
+                  }
+                  @case ('loading') {
+                    <p class="text-[11px] text-gray-500">
+                      Carregando categorias...
+                    </p>
+                  }
+                  @case ('loaded') {
+                    @if (categorias().length === 0) {
+                      <p class="text-[11px] text-amber-700">
+                        Nenhuma categoria disponível no momento.
+                      </p>
+                    }
+                  }
+                  @case ('error') {
+                    <div class="flex items-center justify-between gap-3">
+                      <p class="text-[11px] text-rose-700">
+                        Não foi possível carregar as categorias.
+                      </p>
+                      <button
+                        type="button"
+                        (click)="carregarCategorias()"
+                        class="text-[11px] font-semibold text-rose-700 hover:text-rose-900 hover:underline cursor-pointer"
+                      >
+                        Recarregar categorias
+                      </button>
+                    </div>
+                  }
+                }
               </div>
 
               <div class="flex flex-col gap-1.5">
@@ -429,7 +471,9 @@ const LOADING_LOCATION: CurrentLocationInfo = Object.freeze({
                   class="text-[11px] font-semibold text-gray-400 uppercase block"
                   >Categoria</span
                 >
-                <p class="font-medium text-slate-800">{{ categoria() }}</p>
+                <p class="font-medium text-slate-800">
+                  {{ categoriaSelecionada()?.name }}
+                </p>
               </div>
               <div>
                 <span
@@ -504,9 +548,15 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
   private router = inject(Router);
   private geolocalizacao = inject(GeolocalizacaoService);
   private regioes = inject(RegioesApiService);
+  private categoriasApi = inject(CategoriasApiService);
 
   titulo = signal('');
-  categoria = signal('Calçadas e vias');
+  categorias = signal<Category[]>([]);
+  categoriasStatus = signal<CategoriesStatus>('idle');
+  categoriaId = signal<number | null>(null);
+  categoriaSelecionada = computed(
+    () => this.categorias().find(item => item.id === this.categoriaId()) ?? null,
+  );
   descricao = signal('');
   photo = signal<OccurrencePhotoPreview | null>(null);
   showConfirmModal = signal(false);
@@ -521,7 +571,12 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
       this.localizacaoCapturada() && this.regionCheck().status === 'allowed',
   );
 
+  categoriaHabilitada = computed(
+    () => this.registroLiberado() && this.categorias().length > 0,
+  );
+
   private regionSubscription?: Subscription;
+  private categoriesSubscription?: Subscription;
 
   private locationRequestId = 0;
   private isDestroyed = false;
@@ -533,6 +588,7 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
   ngOnDestroy() {
     this.isDestroyed = true;
     this.regionSubscription?.unsubscribe();
+    this.categoriesSubscription?.unsubscribe();
     this.revokeCurrentPhotoUrl();
   }
 
@@ -541,6 +597,7 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
     this.location.set(LOADING_LOCATION);
     this.regionSubscription?.unsubscribe();
     this.regionCheck.set({status: 'idle'});
+    this.resetCategorias();
 
     let outcome: GeolocationOutcome;
     try {
@@ -590,8 +647,12 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
       .pipe(take(1))
       .subscribe({
         next: verification => {
-          if (isCurrent()) {
-            this.regionCheck.set(toRegionCheckState(verification));
+          if (!isCurrent()) {
+            return;
+          }
+          this.regionCheck.set(toRegionCheckState(verification));
+          if (verification.allowed) {
+            this.carregarCategorias();
           }
         },
         error: () => {
@@ -604,6 +665,43 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
           }
         },
       });
+  }
+
+  carregarCategorias(): void {
+    if (!this.registroLiberado()) {
+      return;
+    }
+    this.categoriesSubscription?.unsubscribe();
+    this.categoriasStatus.set('loading');
+
+    this.categoriesSubscription = this.categoriasApi
+      .listActive()
+      .pipe(take(1))
+      .subscribe({
+        next: categories => {
+          this.categorias.set(categories);
+          this.categoriaId.set(categories[0]?.id ?? null);
+          this.categoriasStatus.set('loaded');
+        },
+        error: () => {
+          this.categorias.set([]);
+          this.categoriaId.set(null);
+          this.categoriasStatus.set('error');
+        },
+      });
+  }
+
+  selecionarCategoria(value: string): void {
+    const id = Number(value);
+    const exists = this.categorias().some(item => item.id === id);
+    this.categoriaId.set(exists ? id : null);
+  }
+
+  private resetCategorias(): void {
+    this.categoriesSubscription?.unsubscribe();
+    this.categorias.set([]);
+    this.categoriaId.set(null);
+    this.categoriasStatus.set('idle');
   }
 
   onPhotoSelected(event: Event) {
@@ -648,7 +746,8 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
 
     const payload: OccurrenceDraft = {
       titulo: this.titulo(),
-      categoria: this.categoria(),
+      categoriaId: this.categoriaId(),
+      categoria: this.categoriaSelecionada()?.name ?? '',
       descricao: this.descricao(),
       localizacao: {
         latitude: coordinates.latitude,
