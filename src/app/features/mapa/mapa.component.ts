@@ -1,8 +1,12 @@
 import {HttpErrorResponse} from '@angular/common/http';
 import {Component, computed, inject, input, signal} from '@angular/core';
-import {toObservable, toSignal} from '@angular/core/rxjs-interop';
-import {Router} from '@angular/router';
-import {catchError, map, of, startWith, switchMap} from 'rxjs';
+import {
+  takeUntilDestroyed,
+  toObservable,
+  toSignal,
+} from '@angular/core/rxjs-interop';
+import {NavigationEnd, NavigationSkipped, Router} from '@angular/router';
+import {catchError, filter, map, of, startWith, switchMap} from 'rxjs';
 import {SidebarComponent} from '../../shared/components/sidebar/sidebar.component';
 import {HeaderComponent} from './components/header/header.component';
 import {MapViewComponent} from './components/map-view/map-view.component';
@@ -35,7 +39,6 @@ type DetailState =
         activeItem="mapa"
         class="absolute inset-y-0 left-0 z-10 mt-12 overflow-y-auto lg:static lg:mt-0 lg:block"
         [class.hidden]="!menuOpen()"
-        (navigate)="navigateTo($event)"
       />
 
       <div class="flex min-w-0 flex-1 flex-col">
@@ -166,12 +169,20 @@ export class MapaPageComponent {
     {initialValue: {status: 'unselected'} as DetailState},
   );
 
-  selectOccurrence(id: number) {
-    void this.router.navigate(['/mapa', id]);
+  constructor() {
+    this.router.events
+      .pipe(
+        filter(
+          event =>
+            event instanceof NavigationEnd ||
+            event instanceof NavigationSkipped,
+        ),
+        takeUntilDestroyed(),
+      )
+      .subscribe(() => this.menuOpen.set(false));
   }
 
-  navigateTo(route: string) {
-    this.menuOpen.set(false);
-    void this.router.navigate([route]);
+  selectOccurrence(id: number) {
+    void this.router.navigate(['/mapa', id]);
   }
 }

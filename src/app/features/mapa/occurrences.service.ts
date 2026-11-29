@@ -1,6 +1,6 @@
 import {HttpClient} from '@angular/common/http';
 import {Injectable, inject} from '@angular/core';
-import {environment} from '../../../environments/environment';
+import {API_URL} from '../../core/tokens/api-url.token';
 
 export const OCCURRENCE_STATUS_LABEL = {
   PENDING: 'Pendente',
@@ -24,7 +24,7 @@ export interface OccurrenceDetail extends OccurrencePoint {
 @Injectable({providedIn: 'root'})
 export class OccurrencesService {
   private readonly http = inject(HttpClient);
-  private readonly url = `${environment.apiUrl}/occurrences`;
+  private readonly url = `${inject(API_URL)}/occurrences`;
 
   list() {
     return this.http.get<OccurrencePoint[]>(this.url);

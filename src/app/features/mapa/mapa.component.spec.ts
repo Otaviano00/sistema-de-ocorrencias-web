@@ -10,11 +10,12 @@ import {
   withComponentInputBinding,
 } from '@angular/router';
 import {RouterTestingHarness} from '@angular/router/testing';
-import {environment} from '../../../environments/environment';
+import {API_URL} from '../../core/tokens/api-url.token';
 import {MAPA_ROUTES} from './mapa.routes';
 import {OccurrenceDetail} from './occurrences.service';
 
-const url = `${environment.apiUrl}/occurrences`;
+const apiUrl = 'https://api.example.test';
+const url = `${apiUrl}/occurrences`;
 const point = {
   id: 248,
   latitude: -15.7472,
@@ -41,6 +42,7 @@ describe('Mapa de ocorrências', () => {
         ),
         provideHttpClient(),
         provideHttpClientTesting(),
+        {provide: API_URL, useValue: apiUrl},
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -79,7 +81,20 @@ describe('Mapa de ocorrências', () => {
       detail.description,
     );
 
-    await harness.navigateByUrl('/mapa');
+    const menuButton = page.querySelector<HTMLButtonElement>(
+      'button[aria-controls="map-navigation"]',
+    )!;
+    menuButton.click();
+    harness.detectChanges();
+    expect(menuButton.getAttribute('aria-expanded')).toBe('true');
+
+    page
+      .querySelector<HTMLAnchorElement>('app-sidebar a[href="/mapa"]')!
+      .click();
+    await harness.fixture.whenStable();
+
+    expect(TestBed.inject(Router).url).toBe('/mapa');
+    expect(menuButton.getAttribute('aria-expanded')).toBe('false');
     expect(
       harness.routeNativeElement?.querySelector('.leaflet-container'),
     ).toBe(map);
