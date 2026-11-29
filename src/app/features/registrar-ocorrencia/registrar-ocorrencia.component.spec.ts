@@ -502,5 +502,19 @@ describe('RegistrarOcorrenciaPageComponent', () => {
       expect(categorySelect().disabled).toBe(true);
       expect(categorySelect().options.length).toBe(0);
     });
+
+    it('carrega as categorias ativas quando a região é liberada', async () => {
+      fixture.detectChanges();
+      await settle();
+
+      expect(categoriasApi.listActive).toHaveBeenCalledTimes(1);
+      const options = Array.from(categorySelect().options).map(option =>
+        option.textContent?.trim(),
+      );
+      expect(options).toEqual(['Drenagem', 'Iluminação']);
+      expect(element().textContent).not.toContain('Calçadas e vias');
+      expect(component.categoriaId()).toBe(3);
+      expect(categorySelect().disabled).toBe(false);
+    });
   });
 });
