@@ -81,7 +81,9 @@ describe('EstatisticasPageComponent', () => {
     const anchor = anchorClick.mock.contexts[0] as HTMLAnchorElement;
     expect(anchor.download).toBe('estatisticas.pdf');
     expect(anchor.href).toBe('blob:estatisticas');
-    expect(revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:estatisticas');
+    expect(revokeObjectURL).toHaveBeenCalledExactlyOnceWith(
+      'blob:estatisticas',
+    );
     expect(exportButton()?.disabled).toBe(false);
   });
 
