@@ -1,6 +1,7 @@
 import {Component, computed, inject, input, signal} from '@angular/core';
 import {AcompanhamentosApiService} from '../../../../core/services/acompanhamentos-api.service';
 import {apiErrorMessage} from '../../../../core/http/api-error';
+import {OcorrenciasApiService} from '../../../../core/services/ocorrencias-api.service';
 import {
   OCCURRENCE_STATUS_LABEL,
   OccurrenceDetail,
@@ -27,6 +28,14 @@ import {
             >{{ statusLabel() }}</span
           >
         </div>
+        @if (coverSrc(); as src) {
+          <img
+            [src]="src"
+            [alt]="'Foto da ocorrência #' + occurrence.id"
+            (error)="failedCoverId.set(occurrence.id)"
+            class="mb-6 max-h-64 w-full rounded-lg border border-gray-200 object-cover"
+          />
+        }
         <dl>
           <div class="mb-6">
             <dt class="mb-1 text-xs font-bold text-gray-500 uppercase">
@@ -92,6 +101,7 @@ import {
 })
 export class OccurrenceDetailComponent {
   private readonly followUps = inject(AcompanhamentosApiService);
+  private readonly ocorrenciasApi = inject(OcorrenciasApiService);
   readonly ocorrencia = input.required<OccurrenceDetail>();
   readonly following = signal(false);
   readonly followed = signal(false);
@@ -99,6 +109,12 @@ export class OccurrenceDetailComponent {
   readonly statusLabel = computed(
     () => OCCURRENCE_STATUS_LABEL[this.ocorrencia().status],
   );
+  readonly failedCoverId = signal<number | null>(null);
+  readonly coverSrc = computed(() => {
+    const {id, cover} = this.ocorrencia();
+    if (cover === null || this.failedCoverId() === id) return null;
+    return this.ocorrenciasApi.coverUrl(id);
+  });
 
   follow(): void {
     this.following.set(true);
