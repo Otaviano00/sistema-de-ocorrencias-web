@@ -80,6 +80,17 @@ describe('EstatisticasApiService', () => {
     expect(result).toBe(pdf);
   });
 
+  it('downloads the unfiltered statistics PDF without query params', () => {
+    service.exportPdf().subscribe();
+
+    const request = http.expectOne(
+      'https://api.example.test/occurrences/statistics/pdf',
+    );
+    expect(request.request.params.keys()).toEqual([]);
+    expect(request.request.responseType).toBe('blob');
+    request.flush(new Blob(['%PDF-1.3'], {type: 'application/pdf'}));
+  });
+
   it('omits empty filters', () => {
     service.getStatistics().subscribe();
 
