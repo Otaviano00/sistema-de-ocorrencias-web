@@ -29,9 +29,10 @@ import {
 } from '../../core/services/ocorrencias-api.service';
 import {RegistroOcorrenciaApiService} from '../../core/services/registro-ocorrencia-api.service';
 import {Coordinates} from '../../core/services/location-policy.service';
+import {apiErrorMessage} from '../../core/http/api-error';
 import {SidebarComponent} from '../../shared/components/sidebar/sidebar.component';
 import {ManualLocationPickerComponent} from './manual-location-picker.component';
-import {AccountMenuComponent} from '../../shared/components/account-menu/account-menu.component';
+import {AppHeaderComponent} from '../../shared/components/app-header/app-header.component';
 
 export type RegionCheckState =
   | {status: 'idle'}
@@ -86,7 +87,7 @@ const LOADING_LOCATION: CurrentLocationInfo = Object.freeze({
   selector: 'app-registrar-ocorrencia-page',
   imports: [
     SidebarComponent,
-    AccountMenuComponent,
+    AppHeaderComponent,
     ManualLocationPickerComponent,
   ],
   template: `
@@ -94,23 +95,10 @@ const LOADING_LOCATION: CurrentLocationInfo = Object.freeze({
       <app-sidebar activeItem="registrar" />
 
       <div class="flex-1 flex flex-col min-w-0">
-        <!-- Topbar -->
-        <header
-          class="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-6 lg:px-8 shrink-0"
-        >
-          <div class="flex items-center gap-3 text-sm text-gray-600 min-w-0">
-            <span
-              class="flex items-center gap-1.5 font-semibold text-slate-900 whitespace-nowrap"
-            >
-              <span aria-hidden="true">📍</span>
-              <span>{{ location().label }}</span>
-            </span>
-            <span class="text-gray-300" aria-hidden="true">|</span>
-            <span class="truncate">Plataforma de participação cidadã</span>
-          </div>
-
-          <app-account-menu />
-        </header>
+        <app-header
+          [locationLabel]="location().label"
+          context="Registrar ocorrência"
+        />
 
         <!-- Conteúdo Principal -->
         <main class="flex-1 p-6 lg:p-8 overflow-y-auto">
@@ -728,12 +716,12 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
             this.carregarCategorias();
           }
         },
-        error: () => {
+        error: error => {
           if (isCurrent()) {
             this.regionCheck.set({
               status: 'blocked',
               neighborhood: null,
-              message: REGION_CHECK_UNAVAILABLE_MESSAGE,
+              message: apiErrorMessage(error, REGION_CHECK_UNAVAILABLE_MESSAGE),
             });
           }
         },
@@ -758,10 +746,13 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
           );
           this.categoriasStatus.set('loaded');
         },
-        error: () => {
+        error: error => {
           this.categorias.set([]);
           this.categoriaId.set(null);
           this.categoriasStatus.set('error');
+          this.registrationError.set(
+            apiErrorMessage(error, 'Não foi possível carregar as categorias.'),
+          );
         },
       });
   }
@@ -918,8 +909,11 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
         error: (error: unknown) => {
           this.registrationPending.set(false);
           this.registrationError.set(
-            readRegistrationError(error) ??
-              'Não foi possível registrar a ocorrência. Tente novamente.',
+            apiErrorMessage(
+              error,
+              readRegistrationError(error) ??
+                'Não foi possível registrar a ocorrência. Tente novamente.',
+            ),
           );
         },
       });

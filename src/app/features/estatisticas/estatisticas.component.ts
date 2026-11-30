@@ -10,7 +10,8 @@ import {
   RegioesApiService,
 } from '../../core/services/regioes-api.service';
 import {SidebarComponent} from '../../shared/components/sidebar/sidebar.component';
-import {AccountMenuComponent} from '../../shared/components/account-menu/account-menu.component';
+import {AppHeaderComponent} from '../../shared/components/app-header/app-header.component';
+import {apiErrorMessage} from '../../core/http/api-error';
 import {FiltersBarComponent} from './components/filters-bar/filters-bar.component';
 import {MetricsCardsComponent} from './components/metrics-cards/metrics-cards.component';
 import {EvolutionChartComponent} from './components/evolution-chart/evolution-chart.component';
@@ -27,7 +28,7 @@ import {RegionDistributionComponent} from './components/region-distribution/regi
     EvolutionChartComponent,
     CategoryBreakdownComponent,
     RegionDistributionComponent,
-    AccountMenuComponent,
+    AppHeaderComponent,
   ],
   template: `
     <div class="flex h-screen bg-gray-50 text-slate-800 overflow-hidden">
@@ -37,18 +38,7 @@ import {RegionDistributionComponent} from './components/region-distribution/regi
       <!-- Conteúdo Principal -->
       <div class="flex-1 flex flex-col min-w-0 overflow-y-auto">
         <!-- Header Superior -->
-        <header
-          class="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-8 shrink-0"
-        >
-          <div class="flex items-center gap-4 text-sm text-gray-600">
-            <span class="flex items-center gap-1 font-medium text-slate-900"
-              >📍 Brasília, DF</span
-            >
-            <span class="text-gray-300">|</span>
-            <span>Plataforma de participação cidadã</span>
-          </div>
-          <app-account-menu />
-        </header>
+        <app-header context="Transparência e estatísticas" />
 
         <!-- Corpo da Página -->
         <main class="flex-1 p-8 max-w-7xl mx-auto w-full flex flex-col">
@@ -148,9 +138,12 @@ export class EstatisticasPageComponent implements OnInit {
         this.statistics.set(statistics);
         this.loading.set(false);
       },
-      error: () => {
+      error: error => {
         this.statisticsError.set(
-          'Não foi possível carregar as estatísticas. Tente novamente.',
+          apiErrorMessage(
+            error,
+            'Não foi possível carregar as estatísticas. Tente novamente.',
+          ),
         );
         this.loading.set(false);
       },
@@ -160,8 +153,13 @@ export class EstatisticasPageComponent implements OnInit {
   private loadRegions() {
     this.regionsApi.list().subscribe({
       next: regions => this.regions.set(regions),
-      error: () => {
-        this.regionsError.set('Não foi possível carregar as opções de região.');
+      error: error => {
+        this.regionsError.set(
+          apiErrorMessage(
+            error,
+            'Não foi possível carregar as opções de região.',
+          ),
+        );
       },
     });
   }

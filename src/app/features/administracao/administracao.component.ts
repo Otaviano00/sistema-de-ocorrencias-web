@@ -2,7 +2,7 @@
 import {Component} from '@angular/core';
 import {CommonModule} from '@angular/common';
 import {SidebarComponent} from '../../shared/components/sidebar/sidebar.component';
-import {AccountMenuComponent} from '../../shared/components/account-menu/account-menu.component';
+import {AppHeaderComponent} from '../../shared/components/app-header/app-header.component';
 import {AdminHeaderComponent} from './components/admin-header/admin-header.component';
 import {CategoriasManagerComponent} from './components/categorias-manager/categorias-manager.component';
 import {RegioesManagerComponent} from './components/regioes-manager/regioes-manager.component';
@@ -15,7 +15,7 @@ import {RegioesManagerComponent} from './components/regioes-manager/regioes-mana
     AdminHeaderComponent,
     CategoriasManagerComponent,
     RegioesManagerComponent,
-    AccountMenuComponent,
+    AppHeaderComponent,
   ],
   template: `
     <div class="flex h-screen bg-gray-50 text-slate-800 overflow-hidden">
@@ -25,18 +25,7 @@ import {RegioesManagerComponent} from './components/regioes-manager/regioes-mana
       <!-- Conteúdo Principal -->
       <div class="flex-1 flex flex-col min-w-0 overflow-y-auto">
         <!-- Header Superior -->
-        <header
-          class="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-8 shrink-0"
-        >
-          <div class="flex items-center gap-4 text-sm text-gray-600">
-            <span class="flex items-center gap-1 font-medium text-slate-900"
-              >📍 Brasília, DF</span
-            >
-            <span class="text-gray-300">|</span>
-            <span>Plataforma de participação cidadã</span>
-          </div>
-          <app-account-menu />
-        </header>
+        <app-header context="Administração do sistema" />
 
         <!-- Corpo da Página -->
         <main class="flex-1 p-8 max-w-7xl mx-auto w-full flex flex-col">

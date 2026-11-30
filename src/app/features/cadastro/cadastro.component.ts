@@ -1,4 +1,5 @@
 import {HttpErrorResponse} from '@angular/common/http';
+import {apiErrorMessage} from '../../core/http/api-error';
 import {Component, inject, signal} from '@angular/core';
 import {Router} from '@angular/router';
 import {AuthApiService} from '../../core/services/auth-api.service';
@@ -95,6 +96,9 @@ export class CadastroPageComponent {
   private message(error: unknown): string {
     if (error instanceof HttpErrorResponse && error.status === 409)
       return 'Este email já está cadastrado.';
-    return 'Não foi possível criar a conta. Confira os campos e tente novamente.';
+    return apiErrorMessage(
+      error,
+      'Não foi possível criar a conta. Confira os campos e tente novamente.',
+    );
   }
 }

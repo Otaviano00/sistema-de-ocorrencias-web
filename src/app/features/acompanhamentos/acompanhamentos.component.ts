@@ -9,7 +9,8 @@ import {
   MonitoramentosApiService,
 } from '../../core/services/monitoramentos-api.service';
 import {SidebarComponent} from '../../shared/components/sidebar/sidebar.component';
-import {AccountMenuComponent} from '../../shared/components/account-menu/account-menu.component';
+import {AppHeaderComponent} from '../../shared/components/app-header/app-header.component';
+import {apiErrorMessage} from '../../core/http/api-error';
 import {AcompanhadasListComponent} from './components/acompanhadas-list/acompanhadas-list.component';
 import {InfoAvisosCardComponent} from './components/info-avisos-card/info-avisos-card.component';
 import {MeusMonitoramentosCardComponent} from './components/meus-monitoramentos-card/meus-monitoramentos-card.component';
@@ -29,21 +30,13 @@ import {
     NovoMonitoramentoCardComponent,
     MeusMonitoramentosCardComponent,
     InfoAvisosCardComponent,
-    AccountMenuComponent,
+    AppHeaderComponent,
   ],
   template: `
     <div class="flex h-screen overflow-hidden bg-gray-50 text-slate-800">
       <app-sidebar activeItem="acompanhamentos" />
       <div class="flex min-w-0 flex-1 flex-col overflow-y-auto">
-        <header
-          class="flex h-16 shrink-0 items-center justify-between border-b border-gray-200 bg-white px-8"
-        >
-          <div class="flex items-center gap-4 text-sm text-gray-600">
-            <span class="font-medium text-slate-900">📍 Brasília, DF</span
-            ><span>Plataforma de participação cidadã</span>
-          </div>
-          <app-account-menu />
-        </header>
+        <app-header context="Acompanhamentos e alertas" />
         <main class="mx-auto flex w-full max-w-7xl flex-1 flex-col p-8">
           <div class="mb-6">
             <span
@@ -118,9 +111,12 @@ export class AcompanhamentosPageComponent implements OnInit {
   loadFollowUps(): void {
     this.followUpsApi.list().subscribe({
       next: items => this.followUps.set(items),
-      error: () =>
+      error: error =>
         this.error.set(
-          'Não foi possível carregar as ocorrências acompanhadas.',
+          apiErrorMessage(
+            error,
+            'Não foi possível carregar as ocorrências acompanhadas.',
+          ),
         ),
     });
   }
@@ -128,8 +124,13 @@ export class AcompanhamentosPageComponent implements OnInit {
   loadMonitorings(): void {
     this.monitoringsApi.list().subscribe({
       next: items => this.monitorings.set(items),
-      error: () =>
-        this.error.set('Não foi possível carregar seus monitoramentos.'),
+      error: error =>
+        this.error.set(
+          apiErrorMessage(
+            error,
+            'Não foi possível carregar seus monitoramentos.',
+          ),
+        ),
     });
   }
 
@@ -143,9 +144,14 @@ export class AcompanhamentosPageComponent implements OnInit {
         );
         this.cancelingFollowUp.set(null);
       },
-      error: () => {
+      error: error => {
         this.cancelingFollowUp.set(null);
-        this.error.set('Não foi possível deixar de acompanhar a ocorrência.');
+        this.error.set(
+          apiErrorMessage(
+            error,
+            'Não foi possível deixar de acompanhar a ocorrência.',
+          ),
+        );
       },
     });
   }
@@ -158,9 +164,11 @@ export class AcompanhamentosPageComponent implements OnInit {
         this.monitorings.update(items => items.filter(item => item.id !== id));
         this.cancelingMonitoring.set(null);
       },
-      error: () => {
+      error: error => {
         this.cancelingMonitoring.set(null);
-        this.error.set('Não foi possível cancelar o monitoramento.');
+        this.error.set(
+          apiErrorMessage(error, 'Não foi possível cancelar o monitoramento.'),
+        );
       },
     });
   }

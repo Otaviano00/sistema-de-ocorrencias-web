@@ -1,10 +1,12 @@
 import {CommonModule} from '@angular/common';
-import {Component, input, output} from '@angular/core';
+import {Component, computed, input, output, signal} from '@angular/core';
+import {paginate} from '../../../../core/pagination/pagination';
+import {PaginationComponent} from '../../../../shared/components/pagination/pagination.component';
 import {OccurrenceFollowUp} from '../../../../core/services/acompanhamentos-api.service';
 
 @Component({
   selector: 'app-acompanhadas-list',
-  imports: [CommonModule],
+  imports: [CommonModule, PaginationComponent],
   template: `
     <div
       class="flex h-full flex-col rounded-xl border border-gray-200 bg-white p-6 shadow-sm"
@@ -14,7 +16,7 @@ import {OccurrenceFollowUp} from '../../../../core/services/acompanhamentos-api.
         Você receberá um e-mail quando forem concluídas.
       </p>
       <div class="space-y-4">
-        @for (item of acompanhadas(); track item.id) {
+        @for (item of visibleItems(); track item.id) {
           <div
             class="flex items-center justify-between gap-4 border-b border-gray-100 pb-4 last:border-0 last:pb-0"
           >
@@ -55,11 +57,22 @@ import {OccurrenceFollowUp} from '../../../../core/services/acompanhamentos-api.
           </p>
         }
       </div>
+      <app-pagination
+        [page]="page()"
+        [pageSize]="pageSize"
+        [total]="acompanhadas().length"
+        (pageChange)="page.set($event)"
+      />
     </div>
   `,
 })
 export class AcompanhadasListComponent {
   readonly acompanhadas = input<OccurrenceFollowUp[]>([]);
+  readonly page = signal(1);
+  readonly pageSize = 5;
+  readonly visibleItems = computed(() =>
+    paginate(this.acompanhadas(), this.page(), this.pageSize),
+  );
   readonly cancelingId = input<number | null>(null);
   readonly cancelRequested = output<number>();
 }

@@ -1,10 +1,12 @@
 import {CommonModule} from '@angular/common';
-import {Component, computed, input} from '@angular/core';
+import {Component, computed, input, signal} from '@angular/core';
+import {paginate} from '../../../../core/pagination/pagination';
+import {PaginationComponent} from '../../../../shared/components/pagination/pagination.component';
 import {OccurrenceStatistics} from '../../../../core/services/estatisticas-api.service';
 
 @Component({
   selector: 'app-category-breakdown',
-  imports: [CommonModule],
+  imports: [CommonModule, PaginationComponent],
   template: `
     <div
       class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm flex flex-col justify-between h-full"
@@ -14,7 +16,7 @@ import {OccurrenceStatistics} from '../../../../core/services/estatisticas-api.s
 
         @if (categories().length) {
           <div class="space-y-5">
-            @for (category of categories(); track category.id) {
+            @for (category of visibleCategories(); track category.id) {
               <div>
                 <div
                   class="flex justify-between items-center text-xs font-semibold mb-1.5"
@@ -35,6 +37,12 @@ import {OccurrenceStatistics} from '../../../../core/services/estatisticas-api.s
               </div>
             }
           </div>
+          <app-pagination
+            [page]="page()"
+            [pageSize]="pageSize"
+            [total]="categories().length"
+            (pageChange)="page.set($event)"
+          />
         } @else {
           <p class="text-sm text-gray-400">
             Não há ocorrências por categoria para os filtros selecionados.
@@ -46,6 +54,11 @@ import {OccurrenceStatistics} from '../../../../core/services/estatisticas-api.s
 })
 export class CategoryBreakdownComponent {
   readonly categories = input.required<OccurrenceStatistics['categories']>();
+  readonly page = signal(1);
+  readonly pageSize = 6;
+  readonly visibleCategories = computed(() =>
+    paginate(this.categories(), this.page(), this.pageSize),
+  );
   readonly maxTotal = computed(() =>
     Math.max(0, ...this.categories().map(category => category.total)),
   );

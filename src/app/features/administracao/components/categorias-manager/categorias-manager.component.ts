@@ -1,15 +1,21 @@
 import {CommonModule} from '@angular/common';
 import {HttpErrorResponse} from '@angular/common/http';
-import {Component, inject, OnInit, signal} from '@angular/core';
+import {Component, computed, inject, OnInit, signal} from '@angular/core';
 import {FormBuilder, ReactiveFormsModule, Validators} from '@angular/forms';
 import {
   Category,
   CategoriasApiService,
 } from '../../../../core/services/categorias-api.service';
+import {
+  paginate,
+  paginationRange,
+} from '../../../../core/pagination/pagination';
+import {apiErrorMessage} from '../../../../core/http/api-error';
+import {PaginationComponent} from '../../../../shared/components/pagination/pagination.component';
 
 @Component({
   selector: 'app-categorias-manager',
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule, PaginationComponent],
   template: `
     <div
       class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm flex flex-col justify-between h-full"
@@ -39,8 +45,10 @@ import {
                 </tr>
               </thead>
               <tbody class="divide-y divide-gray-100 text-sm">
-                @for (cat of categorias(); track cat.id) {
-                  <tr class="hover:bg-gray-50/80 transition">
+                @for (cat of visibleCategorias(); track cat.id) {
+                  <tr
+                    class="odd:bg-white even:bg-gray-50/60 hover:bg-emerald-50/40 transition"
+                  >
                     <td class="py-3.5 font-semibold text-slate-900 text-sm">
                       {{ cat.name }}
                     </td>
@@ -79,6 +87,12 @@ import {
               </tbody>
             </table>
           </div>
+          <app-pagination
+            [page]="page()"
+            [pageSize]="pageSize"
+            [total]="categorias().length"
+            (pageChange)="page.set($event)"
+          />
         }
       </div>
 
@@ -152,6 +166,11 @@ export class CategoriasManagerComponent implements OnInit {
   private readonly formBuilder = inject(FormBuilder);
 
   readonly categorias = signal<Category[]>([]);
+  readonly page = signal(1);
+  readonly pageSize = 5;
+  readonly visibleCategorias = computed(() =>
+    paginate(this.categorias(), this.page(), this.pageSize),
+  );
   readonly loading = signal(true);
   readonly saving = signal(false);
   readonly editingId = signal<number | null>(null);
@@ -174,9 +193,11 @@ export class CategoriasManagerComponent implements OnInit {
         this.categorias.set(categories);
         this.loading.set(false);
       },
-      error: () => {
+      error: error => {
         this.loading.set(false);
-        this.errorMessage.set('Não foi possível carregar as categorias.');
+        this.errorMessage.set(
+          apiErrorMessage(error, 'Não foi possível carregar as categorias.'),
+        );
       },
     });
   }
@@ -205,11 +226,15 @@ export class CategoriasManagerComponent implements OnInit {
         this.categorias.update(categories =>
           categories.map(item => (item.id === updated.id ? updated : item)),
         );
+        this.page.set(
+          paginationRange(this.page(), this.categorias().length, this.pageSize)
+            .page,
+        );
         this.saving.set(false);
       },
       error: (error: unknown) => {
         this.saving.set(false);
-        this.errorMessage.set(this.readApiError(error));
+        this.errorMessage.set(apiErrorMessage(error, this.readApiError(error)));
       },
     });
   }
@@ -238,7 +263,7 @@ export class CategoriasManagerComponent implements OnInit {
       },
       error: (error: unknown) => {
         this.saving.set(false);
-        this.errorMessage.set(this.readApiError(error));
+        this.errorMessage.set(apiErrorMessage(error, this.readApiError(error)));
       },
     });
   }

@@ -1,14 +1,17 @@
 import {CommonModule} from '@angular/common';
-import {Component, inject, OnInit, signal} from '@angular/core';
+import {Component, computed, inject, OnInit, signal} from '@angular/core';
 import {
   ManagedRegion,
   RecognizedRegion,
   RegioesApiService,
 } from '../../../../core/services/regioes-api.service';
+import {apiErrorMessage} from '../../../../core/http/api-error';
+import {paginate} from '../../../../core/pagination/pagination';
+import {PaginationComponent} from '../../../../shared/components/pagination/pagination.component';
 
 @Component({
   selector: 'app-regioes-manager',
-  imports: [CommonModule],
+  imports: [CommonModule, PaginationComponent],
   template: `
     <div
       class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm flex flex-col justify-between h-full"
@@ -49,8 +52,8 @@ import {
           <p class="mb-3 text-xs text-gray-500">Consultando regiões...</p>
         }
         @if (results().length) {
-          <ul class="mb-5 divide-y divide-gray-100 border rounded-lg">
-            @for (result of results(); track result.providerId) {
+          <ul class="mb-2 divide-y divide-gray-100 border rounded-lg">
+            @for (result of visibleResults(); track result.providerId) {
               <li class="p-3 flex items-center justify-between gap-3">
                 <div>
                   <p class="text-sm font-semibold text-slate-900">
@@ -71,6 +74,12 @@ import {
               </li>
             }
           </ul>
+          <app-pagination
+            [page]="resultsPage()"
+            [pageSize]="resultsPageSize"
+            [total]="results().length"
+            (pageChange)="resultsPage.set($event)"
+          />
         }
 
         <div class="overflow-x-auto mb-6">
@@ -84,8 +93,10 @@ import {
               </tr>
             </thead>
             <tbody class="divide-y divide-gray-100 text-sm">
-              @for (region of regioes(); track region.id) {
-                <tr>
+              @for (region of visibleRegioes(); track region.id) {
+                <tr
+                  class="odd:bg-white even:bg-gray-50/60 hover:bg-emerald-50/40"
+                >
                   <td class="py-3.5">
                     <p class="font-bold text-slate-900">{{ region.name }}</p>
                     <p class="text-xs text-gray-400">{{ context(region) }}</p>
@@ -128,6 +139,12 @@ import {
             </tbody>
           </table>
         </div>
+        <app-pagination
+          [page]="page()"
+          [pageSize]="pageSize"
+          [total]="regioes().length"
+          (pageChange)="page.set($event)"
+        />
       </div>
       <div class="pt-4 border-t border-gray-100">
         <h3 class="text-xs font-bold text-slate-900 mb-1">
@@ -145,7 +162,17 @@ export class RegioesManagerComponent implements OnInit {
   private readonly api = inject(RegioesApiService);
   readonly query = signal('');
   readonly results = signal<RecognizedRegion[]>([]);
+  readonly resultsPage = signal(1);
+  readonly resultsPageSize = 5;
+  readonly visibleResults = computed(() =>
+    paginate(this.results(), this.resultsPage(), this.resultsPageSize),
+  );
   readonly regioes = signal<ManagedRegion[]>([]);
+  readonly page = signal(1);
+  readonly pageSize = 5;
+  readonly visibleRegioes = computed(() =>
+    paginate(this.regioes(), this.page(), this.pageSize),
+  );
   readonly loading = signal(false);
   readonly error = signal('');
   readonly savingProviderId = signal<string | null>(null);
@@ -153,7 +180,10 @@ export class RegioesManagerComponent implements OnInit {
   ngOnInit() {
     this.api.list().subscribe({
       next: regions => this.regioes.set(regions),
-      error: () => this.error.set('Não foi possível carregar as regiões.'),
+      error: error =>
+        this.error.set(
+          apiErrorMessage(error, 'Não foi possível carregar as regiões.'),
+        ),
     });
   }
 
@@ -173,9 +203,14 @@ export class RegioesManagerComponent implements OnInit {
         this.results.set(results);
         this.loading.set(false);
       },
-      error: () => {
+      error: error => {
         this.loading.set(false);
-        this.error.set('Não foi possível buscar regiões reconhecidas.');
+        this.error.set(
+          apiErrorMessage(
+            error,
+            'Não foi possível buscar regiões reconhecidas.',
+          ),
+        );
       },
     });
   }
@@ -185,9 +220,11 @@ export class RegioesManagerComponent implements OnInit {
     this.error.set('');
     this.api.activate(region).subscribe({
       next: saved => this.merge(saved),
-      error: () => {
+      error: error => {
         this.savingProviderId.set(null);
-        this.error.set('Não foi possível ativar a região.');
+        this.error.set(
+          apiErrorMessage(error, 'Não foi possível ativar a região.'),
+        );
       },
     });
   }
@@ -195,14 +232,20 @@ export class RegioesManagerComponent implements OnInit {
   deactivate(region: ManagedRegion) {
     this.api.deactivate(region.id).subscribe({
       next: saved => this.merge(saved),
-      error: () => this.error.set('Não foi possível desativar a região.'),
+      error: error =>
+        this.error.set(
+          apiErrorMessage(error, 'Não foi possível desativar a região.'),
+        ),
     });
   }
 
   reactivate(region: ManagedRegion) {
     this.api.reactivate(region.id).subscribe({
       next: saved => this.merge(saved),
-      error: () => this.error.set('Não foi possível ativar a região.'),
+      error: error =>
+        this.error.set(
+          apiErrorMessage(error, 'Não foi possível ativar a região.'),
+        ),
     });
   }
 
