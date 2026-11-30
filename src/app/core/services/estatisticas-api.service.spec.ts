@@ -67,8 +67,7 @@ describe('EstatisticasApiService', () => {
 
     const request = http.expectOne(
       request =>
-        request.url ===
-          'https://api.example.test/occurrences/statistics/pdf' &&
+        request.url === 'https://api.example.test/occurrences/statistics/pdf' &&
         request.params.get('from') === '2026-11-01' &&
         request.params.get('to') === '2026-11-30' &&
         request.params.get('regionId') === '7' &&
