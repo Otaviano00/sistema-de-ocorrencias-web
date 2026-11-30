@@ -892,5 +892,38 @@ describe('RegistrarOcorrenciaPageComponent', () => {
       expect(component.photo()).toBeNull();
       expect(createObjectURL).not.toHaveBeenCalled();
     });
+
+    it('remove a foto e envia somente a nova escolha', async () => {
+      fixture.detectChanges();
+      await settle();
+      const first = new File(['png'], 'primeira.png', {type: 'image/png'});
+      const second = new File(['webp'], 'segunda.webp', {type: 'image/webp'});
+
+      selectFile(first);
+      findButton('Remover')?.click();
+      fixture.detectChanges();
+      expect(revokeObjectURL).toHaveBeenCalledWith('blob:foto-1');
+      expect(component.photo()).toBeNull();
+
+      selectFile(second);
+      await confirmWithPhoto();
+
+      expect(ocorrenciasApi.create).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({image: second}),
+      );
+    });
+
+    it('limpa o aviso ao escolher uma imagem válida depois de uma inválida', async () => {
+      fixture.detectChanges();
+      await settle();
+
+      selectFile(new File(['gif'], 'animada.gif', {type: 'image/gif'}));
+      expect(photoAlert()).not.toBeNull();
+
+      selectFile(new File(['jpg'], 'buraco.jpg', {type: 'image/jpeg'}));
+
+      expect(photoAlert()).toBeNull();
+      expect(component.photo()?.file.name).toBe('buraco.jpg');
+    });
   });
 });
