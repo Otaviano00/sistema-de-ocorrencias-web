@@ -1,4 +1,5 @@
-import {Component, computed, input} from '@angular/core';
+import {Component, computed, inject, input, signal} from '@angular/core';
+import {AcompanhamentosApiService} from '../../../../core/services/acompanhamentos-api.service';
 import {
   OCCURRENCE_STATUS_LABEL,
   OccurrenceDetail,
@@ -22,23 +23,20 @@ import {
             [class.text-amber-800]="occurrence.status === 'PENDING'"
             [class.bg-emerald-50]="occurrence.status === 'CONCLUDED'"
             [class.text-emerald-800]="occurrence.status === 'CONCLUDED'"
+            >{{ statusLabel() }}</span
           >
-            {{ statusLabel() }}
-          </span>
         </div>
-
         <dl>
           <div class="mb-6">
             <dt class="mb-1 text-xs font-bold text-gray-500 uppercase">
               Descrição
             </dt>
             <dd
-              class="text-sm wrap-break-word whitespace-pre-line text-gray-600"
+              class="whitespace-pre-line wrap-break-word text-sm text-gray-600"
             >
               {{ occurrence.description }}
             </dd>
           </div>
-
           <div class="mb-6">
             <dt class="mb-1 text-xs font-bold text-gray-500 uppercase">
               Categoria
@@ -47,7 +45,6 @@ import {
               {{ occurrence.category }}
             </dd>
           </div>
-
           <div class="mb-6">
             <dt class="mb-1 text-xs font-bold text-gray-500 uppercase">
               Localização
@@ -63,13 +60,27 @@ import {
           </div>
         </dl>
       </div>
-
       <div class="border-t border-gray-100 pt-4">
+        @if (error()) {
+          <p role="alert" class="mb-2 text-center text-xs text-rose-700">
+            {{ error() }}
+          </p>
+        }
         <button
           type="button"
-          class="mb-2 w-full rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-emerald-800"
+          [disabled]="
+            following() || followed() || occurrence.status !== 'PENDING'
+          "
+          (click)="follow()"
+          class="mb-2 w-full rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-emerald-800 disabled:opacity-50"
         >
-          Acompanhar ocorrência
+          {{
+            followed()
+              ? 'Já acompanhando'
+              : following()
+                ? 'Acompanhando...'
+                : 'Acompanhar ocorrência'
+          }}
         </button>
         <p class="text-center text-[11px] text-gray-500">
           Entre para receber um e-mail na conclusão.
@@ -79,8 +90,27 @@ import {
   `,
 })
 export class OccurrenceDetailComponent {
+  private readonly followUps = inject(AcompanhamentosApiService);
   readonly ocorrencia = input.required<OccurrenceDetail>();
+  readonly following = signal(false);
+  readonly followed = signal(false);
+  readonly error = signal('');
   readonly statusLabel = computed(
     () => OCCURRENCE_STATUS_LABEL[this.ocorrencia().status],
   );
+
+  follow(): void {
+    this.following.set(true);
+    this.error.set('');
+    this.followUps.follow(this.ocorrencia().id).subscribe({
+      next: () => {
+        this.following.set(false);
+        this.followed.set(true);
+      },
+      error: () => {
+        this.following.set(false);
+        this.error.set('Não foi possível acompanhar esta ocorrência.');
+      },
+    });
+  }
 }

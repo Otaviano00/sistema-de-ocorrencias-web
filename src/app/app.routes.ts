@@ -1,4 +1,5 @@
 import {Routes} from '@angular/router';
+import {roleGuard} from './core/guards/role.guard';
 
 export const routes: Routes = [
   {
@@ -34,6 +35,8 @@ export const routes: Routes = [
   },
   {
     path: 'moderacao',
+    canActivate: [roleGuard],
+    data: {roles: ['MODERATOR', 'ADMIN']},
     loadChildren: () =>
       import('./features/moderacao/moderacao.routes').then(
         m => m.MODERACAO_ROUTES,
@@ -41,6 +44,8 @@ export const routes: Routes = [
   },
   {
     path: 'administracao',
+    canActivate: [roleGuard],
+    data: {roles: ['ADMIN']},
     loadChildren: () =>
       import('./features/administracao/administracao.routes').then(
         m => m.ADMINISTRACAO_ROUTES,

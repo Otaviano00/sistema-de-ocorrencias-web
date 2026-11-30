@@ -29,4 +29,8 @@ export class CategoriasApiService {
   update(id: number, name: string): Observable<Category> {
     return this.http.patch<Category>(`${this.url}/${id}`, {name: name.trim()});
   }
+
+  setActive(id: number, isActive: boolean): Observable<Category> {
+    return this.http.patch<Category>(`${this.url}/${id}`, {isActive});
+  }
 }

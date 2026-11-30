@@ -2,7 +2,7 @@ import {HttpClient} from '@angular/common/http';
 import {inject, Injectable} from '@angular/core';
 import {Category} from './categorias-api.service';
 import {ManagedRegion, RegionVerificationLocation} from './regioes-api.service';
-import { API_URL } from '../tokens/api-url.token';
+import {API_URL} from '../tokens/api-url.token';
 
 export interface RegistrationPreflightRequest {
   latitude: number;
