@@ -1,6 +1,14 @@
-// src/app/features/estatisticas/estatisticas.component.ts
-import {Component} from '@angular/core';
 import {CommonModule} from '@angular/common';
+import {Component, OnInit, inject, signal} from '@angular/core';
+import {
+  EstatisticasApiService,
+  OccurrenceStatistics,
+  OccurrenceStatisticsFilters,
+} from '../../core/services/estatisticas-api.service';
+import {
+  ManagedRegion,
+  RegioesApiService,
+} from '../../core/services/regioes-api.service';
 import {SidebarComponent} from '../../shared/components/sidebar/sidebar.component';
 import {AppHeaderComponent} from '../../shared/components/app-header/app-header.component';
 import {FiltersBarComponent} from './components/filters-bar/filters-bar.component';
@@ -43,37 +51,107 @@ import {RegionDistributionComponent} from './components/region-distribution/regi
               Uma visão de como a cidade está.
             </h1>
             <p class="text-xs text-gray-500 mt-1">
-              Distribuição e evolução das ocorrências • Dados de demonstração
+              Distribuição e evolução das ocorrências registradas na plataforma
             </p>
           </div>
 
           <!-- Barra de Filtros -->
-          <app-filters-bar />
+          <app-filters-bar
+            [regions]="regions()"
+            [loading]="loading()"
+            (filtersApplied)="loadStatistics($event)"
+          />
+          @if (regionsError()) {
+            <p class="mb-4 text-sm text-red-600" role="alert">
+              {{ regionsError() }}
+            </p>
+          }
 
-          <!-- Cards de Métricas Principais (3 colunas) -->
-          <app-metrics-cards />
-
-          <!-- Grid Central (Gráfico de Evolução Esquerda + Categorias Direita) -->
-          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
-            <div class="lg:col-span-2">
-              <app-evolution-chart />
+          @if (statisticsError()) {
+            <div
+              class="bg-red-50 border border-red-200 rounded-xl p-4 text-sm text-red-700"
+              role="alert"
+            >
+              {{ statisticsError() }}
+              <button
+                type="button"
+                class="underline font-semibold ml-2"
+                (click)="loadStatistics()"
+              >
+                Tentar novamente
+              </button>
             </div>
-            <div>
-              <app-category-breakdown />
-            </div>
-          </div>
+          } @else if (statistics(); as data) {
+            <app-metrics-cards [summary]="data.summary" />
 
-          <!-- Distribuição por Região (Cards Inferiores) -->
-          <app-region-distribution />
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+              <div class="lg:col-span-2">
+                <app-evolution-chart [evolution]="data.evolution" />
+              </div>
+              <div>
+                <app-category-breakdown [categories]="data.categories" />
+              </div>
+            </div>
+
+            <app-region-distribution [regions]="data.regions" />
+          } @else {
+            <div
+              class="bg-white rounded-xl border border-gray-200 p-10 text-center text-gray-500"
+              role="status"
+            >
+              Carregando estatísticas...
+            </div>
+          }
 
           <!-- Rodapé informativo -->
           <div class="text-center text-xs text-gray-400 pb-4">
-            Critério: data de criação e status atual. Ocorrências excluídas não
-            entram nas contagens.
+            Critério: data de criação e status atual das ocorrências
+            persistidas.
           </div>
         </main>
       </div>
     </div>
   `,
 })
-export class EstatisticasPageComponent {}
+export class EstatisticasPageComponent implements OnInit {
+  private readonly statisticsApi = inject(EstatisticasApiService);
+  private readonly regionsApi = inject(RegioesApiService);
+
+  readonly statistics = signal<OccurrenceStatistics | null>(null);
+  readonly regions = signal<ManagedRegion[]>([]);
+  readonly loading = signal(false);
+  readonly statisticsError = signal('');
+  readonly regionsError = signal('');
+
+  ngOnInit() {
+    this.loadRegions();
+    this.loadStatistics();
+  }
+
+  loadStatistics(filters: OccurrenceStatisticsFilters = {}) {
+    this.loading.set(true);
+    this.statisticsError.set('');
+    this.statistics.set(null);
+    this.statisticsApi.getStatistics(filters).subscribe({
+      next: statistics => {
+        this.statistics.set(statistics);
+        this.loading.set(false);
+      },
+      error: () => {
+        this.statisticsError.set(
+          'Não foi possível carregar as estatísticas. Tente novamente.',
+        );
+        this.loading.set(false);
+      },
+    });
+  }
+
+  private loadRegions() {
+    this.regionsApi.list().subscribe({
+      next: regions => this.regions.set(regions),
+      error: () => {
+        this.regionsError.set('Não foi possível carregar as opções de região.');
+      },
+    });
+  }
+}
