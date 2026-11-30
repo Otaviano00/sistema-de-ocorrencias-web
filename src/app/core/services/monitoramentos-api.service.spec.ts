@@ -42,6 +42,13 @@ describe('MonitoramentosApiService', () => {
     request.flush({id: 3, regionId: 1, categoryId: 2, isActive: true});
   });
 
+  it('cancels an authenticated user monitoring', () => {
+    service.cancel(3).subscribe();
+    const request = http.expectOne('http://api.test/monitorings/3');
+    expect(request.request.method).toBe('DELETE');
+    request.flush({id: 3, regionId: 1, categoryId: null, isActive: false});
+  });
+
   it('gets one authenticated user monitoring', () => {
     service.getById(3).subscribe();
 

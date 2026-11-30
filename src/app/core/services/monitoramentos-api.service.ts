@@ -37,4 +37,8 @@ export class MonitoramentosApiService {
   create(payload: CreateMonitoringRequest) {
     return this.http.post<Monitoring>(this.url, payload);
   }
+
+  cancel(id: number) {
+    return this.http.delete<Monitoring>(`${this.url}/${id}`);
+  }
 }

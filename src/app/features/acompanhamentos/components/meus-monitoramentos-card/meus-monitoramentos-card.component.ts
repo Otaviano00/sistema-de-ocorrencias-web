@@ -1,4 +1,4 @@
-import {Component, input} from '@angular/core';
+import {Component, input, output} from '@angular/core';
 import {Monitoring} from '../../../../core/services/monitoramentos-api.service';
 
 @Component({
@@ -8,22 +8,39 @@ import {Monitoring} from '../../../../core/services/monitoramentos-api.service';
       <h2 class="text-lg font-bold text-slate-900 mb-6">Seus monitoramentos</h2>
       <div class="space-y-4">
         @for (item of monitoramentos(); track item.id) {
-          <div class="pb-4 border-b border-gray-100 last:border-0 last:pb-0">
-            <h3 class="font-bold text-slate-900 text-sm">{{ title(item) }}</h3>
-            <p class="text-xs text-gray-500">{{ criteria(item) }}</p>
+          <div
+            class="flex items-center justify-between gap-4 border-b border-gray-100 pb-4 last:border-0 last:pb-0"
+          >
+            <div>
+              <h3 class="font-bold text-slate-900 text-sm">
+                {{ title(item) }}
+              </h3>
+              <p class="text-xs text-gray-500">{{ criteria(item) }}</p>
+            </div>
+            <button
+              type="button"
+              [disabled]="cancelingId() === item.id"
+              (click)="cancelRequested.emit(item.id)"
+              class="rounded-lg bg-rose-50 px-3 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-100 disabled:opacity-50"
+            >
+              {{
+                cancelingId() === item.id
+                  ? 'Cancelando...'
+                  : 'Deixar de acompanhar'
+              }}
+            </button>
           </div>
         } @empty {
           <p class="text-sm text-gray-500">Nenhum monitoramento ativo.</p>
         }
       </div>
-      <p class="text-[11px] text-gray-400 mt-5">
-        O backend atual não disponibiliza cancelamento de monitoramentos.
-      </p>
     </div>
   `,
 })
 export class MeusMonitoramentosCardComponent {
   readonly monitoramentos = input<Monitoring[]>([]);
+  readonly cancelingId = input<number | null>(null);
+  readonly cancelRequested = output<number>();
 
   title(item: Monitoring): string {
     const region = item.region?.name ?? 'Todas as regiões';
