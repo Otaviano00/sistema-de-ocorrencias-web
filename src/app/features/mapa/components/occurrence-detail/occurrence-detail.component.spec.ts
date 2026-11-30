@@ -70,4 +70,16 @@ describe('OccurrenceDetailComponent', () => {
 
     expect(photo()).toBeNull();
   });
+
+  it('volta a mostrar a foto ao abrir outra ocorrência depois de uma falha', () => {
+    show(occurrence);
+    photo()?.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+
+    show({...occurrence, id: 10, cover: 'poste.jpg'});
+
+    expect(photo()?.getAttribute('src')).toBe(
+      'http://api.test/occurrences/10/cover',
+    );
+  });
 });
