@@ -798,9 +798,14 @@ describe('RegistrarOcorrenciaPageComponent', () => {
 
     beforeEach(() => {
       let next = 0;
-      createObjectURL.mockReset().mockImplementation(() => `blob:foto-${++next}`);
+      createObjectURL
+        .mockReset()
+        .mockImplementation(() => `blob:foto-${++next}`);
       revokeObjectURL.mockReset();
-      vi.stubGlobal('URL', Object.assign(URL, {createObjectURL, revokeObjectURL}));
+      vi.stubGlobal(
+        'URL',
+        Object.assign(URL, {createObjectURL, revokeObjectURL}),
+      );
     });
 
     afterEach(() => vi.unstubAllGlobals());
@@ -846,8 +851,7 @@ describe('RegistrarOcorrenciaPageComponent', () => {
 
       expect(element().textContent).toContain('buraco.png');
       expect(
-        element().querySelector<HTMLImageElement>('img[alt="buraco.png"]')
-          ?.src,
+        element().querySelector<HTMLImageElement>('img[alt="buraco.png"]')?.src,
       ).toContain('blob:foto-1');
 
       await confirmWithPhoto();
