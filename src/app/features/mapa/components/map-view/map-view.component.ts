@@ -20,7 +20,7 @@ import {
   selector: 'app-map-view',
   template: `
     <div
-      class="flex h-full flex-col rounded-2xl border border-gray-200 bg-white p-5"
+      class="flex h-full flex-col rounded-2xl border border-gray-200 bg-white p-3 sm:p-5"
     >
       <div class="mb-4">
         <h2 class="text-base font-bold text-slate-900">
@@ -35,7 +35,7 @@ import {
         #mapContainer
         role="region"
         aria-label="Mapa interativo de ocorrências em Brasília, DF"
-        class="occurrence-map isolate min-h-[340px] flex-1 overflow-hidden rounded-xl"
+        class="occurrence-map isolate min-h-[clamp(15rem,55dvh,34rem)] lg:min-h-[340px] flex-1 overflow-hidden rounded-xl"
       ></div>
     </div>
   `,

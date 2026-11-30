@@ -31,14 +31,20 @@ import {RegionDistributionComponent} from './components/region-distribution/regi
     AppHeaderComponent,
   ],
   template: `
-    <div class="flex h-screen bg-gray-50 text-slate-800 overflow-hidden">
+    <div class="flex h-dvh bg-gray-50 text-slate-800 overflow-hidden">
       <!-- Menu Lateral Global -->
-      <app-sidebar activeItem="estatisticas" />
+      <app-sidebar
+        activeItem="estatisticas"
+        class="hidden w-64 shrink-0 lg:block"
+      />
 
       <!-- Conteúdo Principal -->
       <div class="flex-1 flex flex-col min-w-0 overflow-y-auto">
         <!-- Header Superior -->
-        <app-header context="Transparência e estatísticas" />
+        <app-header
+          activeItem="estatisticas"
+          context="Transparência e estatísticas"
+        />
 
         <!-- Corpo da Página -->
         <main class="flex-1 p-8 max-w-7xl mx-auto w-full flex flex-col">

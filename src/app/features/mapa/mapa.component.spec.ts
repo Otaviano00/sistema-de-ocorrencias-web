@@ -48,7 +48,10 @@ describe('Mapa de ocorrências', () => {
     http = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    http.verify();
+    vi.unstubAllGlobals();
+  });
 
   it('abre o detalhe ao clicar no marcador e mantém a mesma instância do mapa', async () => {
     const harness = await RouterTestingHarness.create('/mapa');
@@ -82,14 +85,16 @@ describe('Mapa de ocorrências', () => {
     );
 
     const menuButton = page.querySelector<HTMLButtonElement>(
-      'button[aria-controls="map-navigation"]',
+      'button[aria-controls="mobile-navigation"]',
     )!;
     menuButton.click();
     harness.detectChanges();
     expect(menuButton.getAttribute('aria-expanded')).toBe('true');
 
     page
-      .querySelector<HTMLAnchorElement>('app-sidebar a[href="/mapa"]')!
+      .querySelector<HTMLAnchorElement>(
+        '#mobile-navigation app-sidebar a[href="/mapa"]',
+      )!
       .click();
     await harness.fixture.whenStable();
 
@@ -100,6 +105,33 @@ describe('Mapa de ocorrências', () => {
     ).toBe(map);
     expect(marker.getAttribute('aria-pressed')).toBe('false');
     expect(page.querySelector('app-occurrence-detail')).toBeNull();
+  });
+
+  it('fecha o painel compacto e mantém o mapa ao voltar à rota sem seleção', async () => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: true,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    const harness = await RouterTestingHarness.create('/mapa/248');
+    http.expectOne(url).flush([point]);
+    http.expectOne(`${url}/248`).flush(detail);
+    harness.detectChanges();
+
+    const page = harness.routeNativeElement!;
+    const map = page.querySelector('.leaflet-container');
+    const dialog = page.querySelector<HTMLDialogElement>(
+      'dialog[aria-labelledby="map-detail-title"]',
+    )!;
+    expect(dialog.open).toBe(true);
+    expect(dialog.textContent).toContain(detail.description);
+
+    dialog.querySelector('button')!.click();
+    await harness.fixture.whenStable();
+
+    expect(dialog.open).toBe(false);
+    expect(TestBed.inject(Router).url).toBe('/mapa');
+    expect(page.querySelector('.leaflet-container')).toBe(map);
   });
 
   it('carrega o detalhe de um link direto e cancela a consulta ao trocar de seleção', async () => {

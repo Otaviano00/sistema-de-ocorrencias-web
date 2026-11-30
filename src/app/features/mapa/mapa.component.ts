@@ -1,12 +1,19 @@
 import {HttpErrorResponse} from '@angular/common/http';
-import {Component, computed, inject, input, signal} from '@angular/core';
+import {DOCUMENT, NgTemplateOutlet} from '@angular/common';
 import {
-  takeUntilDestroyed,
-  toObservable,
-  toSignal,
-} from '@angular/core/rxjs-interop';
-import {NavigationEnd, NavigationSkipped, Router} from '@angular/router';
-import {catchError, filter, map, of, startWith, switchMap} from 'rxjs';
+  Component,
+  DestroyRef,
+  ElementRef,
+  afterRenderEffect,
+  computed,
+  inject,
+  input,
+  signal,
+  viewChild,
+} from '@angular/core';
+import {toObservable, toSignal} from '@angular/core/rxjs-interop';
+import {Router} from '@angular/router';
+import {catchError, map, of, startWith, switchMap} from 'rxjs';
 import {SidebarComponent} from '../../shared/components/sidebar/sidebar.component';
 import {AppHeaderComponent} from '../../shared/components/app-header/app-header.component';
 import {PaginationComponent} from '../../shared/components/pagination/pagination.component';
@@ -38,31 +45,14 @@ type DetailState =
     PaginationComponent,
     MapViewComponent,
     OccurrenceDetailComponent,
+    NgTemplateOutlet,
   ],
   template: `
-    <div class="relative flex h-dvh overflow-hidden bg-gray-50 text-slate-800">
-      <app-sidebar
-        id="map-navigation"
-        activeItem="mapa"
-        class="absolute inset-y-0 left-0 z-10 mt-12 overflow-y-auto lg:static lg:mt-0 lg:block"
-        [class.hidden]="!menuOpen()"
-      />
+    <div class="flex h-dvh overflow-hidden bg-gray-50 text-slate-800">
+      <app-sidebar activeItem="mapa" class="hidden w-64 shrink-0 lg:block" />
 
       <div class="flex min-w-0 flex-1 flex-col">
-        <div
-          class="flex h-12 shrink-0 items-center border-b border-gray-200 bg-white px-4 lg:hidden"
-        >
-          <button
-            type="button"
-            class="rounded-md px-3 py-1.5 text-sm font-medium text-slate-800 hover:bg-gray-100"
-            aria-controls="map-navigation"
-            [attr.aria-expanded]="menuOpen()"
-            (click)="menuOpen.set(!menuOpen())"
-          >
-            Menu
-          </button>
-        </div>
-        <app-header context="Mapa de ocorrências" />
+        <app-header activeItem="mapa" context="Mapa de ocorrências" />
 
         <main class="flex-1 overflow-y-auto p-3 sm:p-6">
           <div class="grid grid-cols-1 gap-6 lg:h-full lg:grid-cols-3">
@@ -100,43 +90,79 @@ type DetailState =
               }
             </div>
 
-            <div class="min-w-0">
-              @let detail = detailState();
-              @if (detail.status === 'ready') {
-                <app-occurrence-detail [ocorrencia]="detail.occurrence" />
-              } @else {
-                <div
-                  role="status"
-                  class="rounded-xl border border-gray-200 bg-white p-5 text-sm text-slate-600 shadow-sm"
-                >
-                  @switch (detail.status) {
-                    @case ('unselected') {
-                      Selecione um marcador para ver os detalhes da ocorrência.
-                    }
-                    @case ('loading') {
-                      Carregando detalhes da ocorrência…
-                    }
-                    @case ('not-found') {
-                      Ocorrência não encontrada.
-                    }
-                    @case ('error') {
-                      {{ detail.message }}
-                    }
-                  }
-                </div>
-              }
-            </div>
+            @if (!compact()) {
+              <div class="min-w-0">
+                <ng-container [ngTemplateOutlet]="occurrenceDetail" />
+              </div>
+            }
           </div>
         </main>
       </div>
     </div>
+
+    @if (compact()) {
+      <dialog
+        #detailDialog
+        aria-labelledby="map-detail-title"
+        class="fixed inset-x-0 bottom-0 m-0 mt-auto max-h-[85dvh] w-full max-w-none overflow-y-auto overscroll-contain rounded-t-2xl bg-white text-slate-800 backdrop:bg-slate-900/40"
+        (cancel)="$event.preventDefault(); closeOccurrence()"
+      >
+        <div>
+          <div
+            class="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-gray-200 bg-white px-4 py-2"
+          >
+            <h2 id="map-detail-title" class="text-sm font-semibold">
+              Detalhes da ocorrência
+            </h2>
+            <button
+              type="button"
+              class="min-h-11 rounded-lg bg-gray-100 px-3 text-sm font-semibold hover:bg-gray-200"
+              autofocus
+              (click)="closeOccurrence()"
+            >
+              Fechar
+            </button>
+          </div>
+          <ng-container [ngTemplateOutlet]="occurrenceDetail" />
+        </div>
+      </dialog>
+    }
+
+    <ng-template #occurrenceDetail>
+      @let detail = detailState();
+      @if (detail.status === 'ready') {
+        <app-occurrence-detail [ocorrencia]="detail.occurrence" />
+      } @else {
+        <div
+          role="status"
+          class="rounded-xl border border-gray-200 bg-white p-5 text-sm text-slate-600 shadow-sm"
+        >
+          @switch (detail.status) {
+            @case ('unselected') {
+              Selecione um marcador para ver os detalhes da ocorrência.
+            }
+            @case ('loading') {
+              Carregando detalhes da ocorrência…
+            }
+            @case ('not-found') {
+              Ocorrência não encontrada.
+            }
+            @case ('error') {
+              {{ detail.message }}
+            }
+          }
+        </div>
+      }
+    </ng-template>
   `,
 })
 export class MapaPageComponent {
   private readonly router = inject(Router);
   private readonly occurrences = inject(OccurrencesService);
 
-  readonly menuOpen = signal(false);
+  protected readonly compact = signal(false);
+  private readonly detailDialog =
+    viewChild<ElementRef<HTMLDialogElement>>('detailDialog');
   readonly ocorrenciaId = input<string>();
   readonly selectedId = computed(() => {
     const value = this.ocorrenciaId();
@@ -205,19 +231,35 @@ export class MapaPageComponent {
   );
 
   constructor() {
-    this.router.events
-      .pipe(
-        filter(
-          event =>
-            event instanceof NavigationEnd ||
-            event instanceof NavigationSkipped,
-        ),
-        takeUntilDestroyed(),
-      )
-      .subscribe(() => this.menuOpen.set(false));
+    const viewport =
+      inject(DOCUMENT).defaultView?.matchMedia?.('(width < 64rem)');
+    if (viewport) {
+      this.compact.set(viewport.matches);
+      const updateLayout = (event: MediaQueryListEvent) =>
+        this.compact.set(event.matches);
+      viewport.addEventListener('change', updateLayout);
+      inject(DestroyRef).onDestroy(() =>
+        viewport.removeEventListener('change', updateLayout),
+      );
+    }
+
+    afterRenderEffect(() => {
+      const dialog = this.detailDialog()?.nativeElement;
+      if (!dialog) return;
+
+      if (this.selectedId() === undefined) {
+        if (dialog.open) dialog.close();
+      } else if (!dialog.open) {
+        dialog.showModal();
+      }
+    });
   }
 
-  selectOccurrence(id: number) {
+  selectOccurrence(id: number): void {
     void this.router.navigate(['/mapa', id]);
+  }
+
+  closeOccurrence(): void {
+    void this.router.navigate(['/mapa'], {replaceUrl: true});
   }
 }

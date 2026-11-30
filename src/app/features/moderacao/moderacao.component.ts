@@ -25,10 +25,13 @@ import {
     AppHeaderComponent,
   ],
   template: `
-    <div class="flex h-screen bg-gray-50 text-slate-800 overflow-hidden">
-      <app-sidebar activeItem="moderacao" />
+    <div class="flex h-dvh bg-gray-50 text-slate-800 overflow-hidden">
+      <app-sidebar
+        activeItem="moderacao"
+        class="hidden w-64 shrink-0 lg:block"
+      />
       <div class="flex-1 flex flex-col min-w-0 overflow-y-auto">
-        <app-header context="Painel de moderação" />
+        <app-header activeItem="moderacao" context="Painel de moderação" />
         <main class="flex-1 p-8 max-w-7xl mx-auto w-full flex flex-col">
           <div class="mb-6">
             <span class="text-xs font-semibold text-emerald-700 uppercase"

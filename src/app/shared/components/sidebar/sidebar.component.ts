@@ -1,4 +1,11 @@
-import {Component, computed, inject, input, signal} from '@angular/core';
+import {
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import {SessionService} from '../../../core/services/session.service';
 import {RouterLink, RouterLinkActive} from '@angular/router';
 
@@ -22,7 +29,7 @@ interface NavItem {
   imports: [RouterLink, RouterLinkActive],
   template: `
     <aside
-      class="w-64 bg-white border-r border-gray-200 flex flex-col justify-between p-4 shrink-0 h-full"
+      class="flex h-full w-full flex-col justify-between gap-6 border-gray-200 bg-white p-4 lg:border-r"
     >
       <div>
         <div class="flex items-center gap-2.5 mb-8 px-2">
@@ -53,10 +60,11 @@ interface NavItem {
             @for (item of principalItems(); track item.id) {
               <a
                 [routerLink]="item.route"
+                (click)="navigationSelected.emit()"
                 routerLinkActive="bg-emerald-50 text-emerald-800 font-semibold"
                 [routerLinkActiveOptions]="{exact: false}"
                 [attr.aria-current]="activeItem() === item.id ? 'page' : null"
-                class="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition text-left cursor-pointer text-gray-600 hover:bg-gray-100"
+                class="w-full flex items-center gap-3 min-h-11 px-3 py-2 lg:min-h-0 rounded-lg text-sm transition text-left cursor-pointer text-gray-600 hover:bg-gray-100"
               >
                 <span aria-hidden="true">{{ item.icon }}</span>
                 <span>{{ item.label }}</span>
@@ -76,10 +84,11 @@ interface NavItem {
               @for (item of gestaoItems(); track item.id) {
                 <a
                   [routerLink]="item.route"
+                  (click)="navigationSelected.emit()"
                   routerLinkActive="bg-emerald-50 text-emerald-800 font-semibold"
                   [routerLinkActiveOptions]="{exact: false}"
                   [attr.aria-current]="activeItem() === item.id ? 'page' : null"
-                  class="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition text-left cursor-pointer text-gray-600 hover:bg-gray-100"
+                  class="w-full flex items-center gap-3 min-h-11 px-3 py-2 lg:min-h-0 rounded-lg text-sm transition text-left cursor-pointer text-gray-600 hover:bg-gray-100"
                 >
                   <span aria-hidden="true">{{ item.icon }}</span>
                   <span>{{ item.label }}</span>
@@ -104,6 +113,7 @@ interface NavItem {
 export class SidebarComponent {
   private readonly session = inject(SessionService);
   activeItem = input<NavItemId>('mapa');
+  readonly navigationSelected = output<void>();
 
   principalItems = signal<NavItem[]>([
     {id: 'mapa', label: 'Mapa de ocorrências', icon: '🗺️', route: '/mapa'},

@@ -33,10 +33,16 @@ import {
     AppHeaderComponent,
   ],
   template: `
-    <div class="flex h-screen overflow-hidden bg-gray-50 text-slate-800">
-      <app-sidebar activeItem="acompanhamentos" />
+    <div class="flex h-dvh overflow-hidden bg-gray-50 text-slate-800">
+      <app-sidebar
+        activeItem="acompanhamentos"
+        class="hidden w-64 shrink-0 lg:block"
+      />
       <div class="flex min-w-0 flex-1 flex-col overflow-y-auto">
-        <app-header context="Acompanhamentos e alertas" />
+        <app-header
+          activeItem="acompanhamentos"
+          context="Acompanhamentos e alertas"
+        />
         <main class="mx-auto flex w-full max-w-7xl flex-1 flex-col p-8">
           <div class="mb-6">
             <span

@@ -18,14 +18,20 @@ import {RegioesManagerComponent} from './components/regioes-manager/regioes-mana
     AppHeaderComponent,
   ],
   template: `
-    <div class="flex h-screen bg-gray-50 text-slate-800 overflow-hidden">
+    <div class="flex h-dvh bg-gray-50 text-slate-800 overflow-hidden">
       <!-- Menu Lateral Global (já com Administração atualizado) -->
-      <app-sidebar activeItem="administracao" />
+      <app-sidebar
+        activeItem="administracao"
+        class="hidden w-64 shrink-0 lg:block"
+      />
 
       <!-- Conteúdo Principal -->
       <div class="flex-1 flex flex-col min-w-0 overflow-y-auto">
         <!-- Header Superior -->
-        <app-header context="Administração do sistema" />
+        <app-header
+          activeItem="administracao"
+          context="Administração do sistema"
+        />
 
         <!-- Corpo da Página -->
         <main class="flex-1 p-8 max-w-7xl mx-auto w-full flex flex-col">

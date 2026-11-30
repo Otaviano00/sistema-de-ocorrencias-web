@@ -22,11 +22,11 @@ import {
       #mapContainer
       role="region"
       aria-label="Seleção manual limitada a dez metros da localização atual"
-      class="h-64 overflow-hidden rounded-xl border border-gray-200"
+      class="isolate h-[clamp(10rem,42dvh,16rem)] overflow-hidden rounded-xl border border-gray-200"
     ></div>
     <p class="mt-2 text-[11px] text-gray-500">
-      Clique ou arraste dentro do círculo. O ponto manual não pode ficar a mais
-      de 10 metros da localização atual.
+      Toque no mapa ou arraste o marcador dentro do círculo. O ponto manual não
+      pode ficar a mais de 10 metros da localização atual.
     </p>
   `,
 })
