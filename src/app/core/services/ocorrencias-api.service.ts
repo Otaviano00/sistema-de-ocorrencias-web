@@ -8,6 +8,7 @@ export interface CreateOccurrenceRequest {
   latitude: number;
   longitude: number;
   categoryId: number;
+  image?: File;
 }
 
 export interface OccurrenceMarker {
@@ -19,6 +20,8 @@ export interface OccurrenceMarker {
 
 export interface OccurrenceDetail {
   id: number;
+  title?: string;
+  validated?: boolean;
   description: string;
   category: string;
   region: string;
@@ -64,6 +67,18 @@ export class OcorrenciasApiService {
   }
 
   create(payload: CreateOccurrenceRequest) {
-    return this.http.post<CreatedOccurrence>(this.url, payload);
+    const {image, ...fields} = payload;
+    if (!image) return this.http.post<CreatedOccurrence>(this.url, payload);
+
+    const body = new FormData();
+    for (const [name, value] of Object.entries(fields)) {
+      body.append(name, String(value));
+    }
+    body.append('image', image, image.name);
+    return this.http.post<CreatedOccurrence>(this.url, body);
+  }
+
+  coverUrl(id: number) {
+    return `${this.url}/${id}/cover`;
   }
 }
