@@ -1,8 +1,10 @@
 import {Component, input, output} from '@angular/core';
 import {OccurrenceDetail} from '../../../../core/services/ocorrencias-api.service';
+import {OccurrencePhotoComponent} from '../../../../shared/components/occurrence-photo/occurrence-photo.component';
 
 @Component({
   selector: 'app-moderation-detail',
+  imports: [OccurrencePhotoComponent],
   template: `
     <div
       class="bg-white p-4 sm:p-6 rounded-xl border border-gray-200 shadow-sm flex flex-col justify-between h-full wrap-anywhere lg:overflow-y-auto"
@@ -26,6 +28,10 @@ import {OccurrenceDetail} from '../../../../core/services/ocorrencias-api.servic
             >
           }
         </div>
+        <app-occurrence-photo
+          [occurrenceId]="ocorrencia().id"
+          [cover]="ocorrencia().cover"
+        />
         <p class="mb-6 wrap-anywhere text-sm whitespace-pre-wrap text-gray-600">
           {{ ocorrencia().description }}
         </p>
