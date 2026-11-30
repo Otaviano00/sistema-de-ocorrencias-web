@@ -825,6 +825,10 @@ describe('RegistrarOcorrenciaPageComponent', () => {
       fixture.detectChanges();
     }
 
+    function photoAlert(): HTMLElement | null {
+      return element().querySelector<HTMLElement>('#occ-foto-erro');
+    }
+
     async function confirmWithPhoto() {
       component.titulo.set('Buraco na via');
       component.descricao.set('Próximo ao semáforo.');
@@ -864,9 +868,27 @@ describe('RegistrarOcorrenciaPageComponent', () => {
 
       selectFile(new File(['%PDF'], 'laudo.pdf', {type: 'application/pdf'}));
 
-      expect(
-        element().querySelector('[role="alert"]')?.textContent?.trim(),
-      ).toBe('Envie uma imagem PNG, JPG ou WEBP.');
+      expect(photoAlert()?.getAttribute('role')).toBe('alert');
+      expect(photoAlert()?.textContent?.trim()).toBe(
+        'Envie uma imagem PNG, JPG ou WEBP.',
+      );
+      expect(component.photo()).toBeNull();
+      expect(createObjectURL).not.toHaveBeenCalled();
+    });
+
+    it('recusa imagens maiores que 5 MB', async () => {
+      fixture.detectChanges();
+      await settle();
+
+      selectFile(
+        new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'grande.jpg', {
+          type: 'image/jpeg',
+        }),
+      );
+
+      expect(photoAlert()?.textContent?.trim()).toBe(
+        'A imagem deve ter no máximo 5 MB.',
+      );
       expect(component.photo()).toBeNull();
       expect(createObjectURL).not.toHaveBeenCalled();
     });
