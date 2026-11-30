@@ -1,5 +1,6 @@
-import {Component, signal} from '@angular/core';
 import {CommonModule} from '@angular/common';
+import {Component, input} from '@angular/core';
+import {OccurrenceStatistics} from '../../../../core/services/estatisticas-api.service';
 
 @Component({
   selector: 'app-region-distribution',
@@ -10,57 +11,38 @@ import {CommonModule} from '@angular/common';
         Distribuição por região
       </h2>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        @for (regiao of regioes(); track regiao.nome) {
-          <div
-            class="p-4 rounded-xl bg-gray-50/50 border border-gray-100 flex flex-col justify-between"
-          >
-            <div>
-              <span
-                class="text-xs font-bold text-gray-400 uppercase tracking-wider"
-                >{{ regiao.nome }}</span
-              >
-              <h3 class="text-3xl font-extrabold text-slate-900 my-1">
-                {{ regiao.total }}
-              </h3>
-            </div>
-            <p
-              class="text-xs text-gray-500 mt-2 pt-2 border-t border-gray-200/60"
+      @if (regions().length) {
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          @for (region of regions(); track region.id) {
+            <div
+              class="p-4 rounded-xl bg-gray-50/50 border border-gray-100 flex flex-col justify-between"
             >
-              {{ regiao.pendentes }} pendentes •
-              {{ regiao.concluidas }} concluídas
-            </p>
-          </div>
-        }
-      </div>
+              <div>
+                <span
+                  class="text-xs font-bold text-gray-400 uppercase tracking-wider"
+                  >{{ region.name }}</span
+                >
+                <h3 class="text-3xl font-extrabold text-slate-900 my-1">
+                  {{ region.total }}
+                </h3>
+              </div>
+              <p
+                class="text-xs text-gray-500 mt-2 pt-2 border-t border-gray-200/60"
+              >
+                {{ region.pending }} pendentes • {{ region.concluded }}
+                concluídas
+              </p>
+            </div>
+          }
+        </div>
+      } @else {
+        <p class="text-sm text-gray-400">
+          Não há ocorrências por região para os filtros selecionados.
+        </p>
+      }
     </div>
   `,
 })
 export class RegionDistributionComponent {
-  regioes = signal([
-    {
-      nome: 'Asa Norte',
-      total: 98,
-      pendentes: '62 pendentes',
-      concluidas: '36 concluídas',
-    },
-    {
-      nome: 'Asa Sul',
-      total: 76,
-      pendentes: '44 pendentes',
-      concluidas: '32 concluídas',
-    },
-    {
-      nome: 'Lago Norte',
-      total: 44,
-      pendentes: '28 pendentes',
-      concluidas: '16 concluídas',
-    },
-    {
-      nome: 'Sudoeste',
-      total: 30,
-      pendentes: '22 pendentes',
-      concluidas: '8 concluídas',
-    },
-  ]);
+  readonly regions = input.required<OccurrenceStatistics['regions']>();
 }

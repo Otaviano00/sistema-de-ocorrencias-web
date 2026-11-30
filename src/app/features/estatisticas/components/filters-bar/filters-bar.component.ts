@@ -1,34 +1,126 @@
-import {Component} from '@angular/core';
-import {CommonModule} from '@angular/common';
+import {Component, input, output, signal} from '@angular/core';
+import type {
+  OccurrenceStatisticsFilters,
+  StatisticsStatus,
+} from '../../../../core/services/estatisticas-api.service';
+import type {ManagedRegion} from '../../../../core/services/regioes-api.service';
 
 @Component({
   selector: 'app-filters-bar',
-  imports: [CommonModule],
   template: `
     <div
       class="bg-white p-4 rounded-xl border border-gray-200 shadow-sm flex flex-wrap gap-4 mb-6 items-center"
     >
       <select
+        aria-label="Filtrar por região"
         class="bg-gray-50 border border-gray-200 rounded-lg px-3 py-2.5 text-sm text-gray-700 flex-1 min-w-[200px]"
+        [value]="regionId()"
+        (change)="setRegion($event)"
       >
-        <option>Todas as regiões</option>
+        <option value="">Todas as regiões</option>
+        @for (region of regions(); track region.id) {
+          <option [value]="region.id">{{ region.name }}</option>
+        }
       </select>
+
+      <label
+        class="flex flex-col gap-1 text-xs text-gray-500 flex-1 min-w-[150px]"
+      >
+        Data inicial
+        <input
+          aria-label="Data inicial"
+          type="date"
+          class="bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-700"
+          [value]="from()"
+          (change)="setFrom($event)"
+        />
+      </label>
+
+      <label
+        class="flex flex-col gap-1 text-xs text-gray-500 flex-1 min-w-[150px]"
+      >
+        Data final
+        <input
+          aria-label="Data final"
+          type="date"
+          class="bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-700"
+          [value]="to()"
+          (change)="setTo($event)"
+        />
+      </label>
+
       <select
-        class="bg-gray-50 border border-gray-200 rounded-lg px-3 py-2.5 text-sm text-gray-700 flex-1 min-w-[200px]"
+        aria-label="Filtrar por status"
+        class="bg-gray-50 border border-gray-200 rounded-lg px-3 py-2.5 text-sm text-gray-700 flex-1 min-w-[180px]"
+        [value]="status()"
+        (change)="setStatus($event)"
       >
-        <option>01 a 12 nov. 2026</option>
+        <option value="">Todos os status</option>
+        <option value="PENDING">Pendentes</option>
+        <option value="CONCLUDED">Concluídas</option>
       </select>
-      <select
-        class="bg-gray-50 border border-gray-200 rounded-lg px-3 py-2.5 text-sm text-gray-700 flex-1 min-w-[200px]"
-      >
-        <option>Todos os status</option>
-      </select>
+
       <button
-        class="bg-emerald-700 hover:bg-emerald-800 text-white font-medium px-6 py-2.5 rounded-lg text-sm shadow-sm transition"
+        type="button"
+        class="bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 disabled:cursor-not-allowed text-white font-medium px-6 py-2.5 rounded-lg text-sm shadow-sm transition"
+        [disabled]="loading() || invalidPeriod()"
+        (click)="applyFilters()"
       >
-        Aplicar filtros
+        {{ loading() ? 'Carregando...' : 'Aplicar filtros' }}
       </button>
+      @if (invalidPeriod()) {
+        <p class="w-full text-xs text-red-600">
+          A data inicial deve ser anterior ou igual à data final.
+        </p>
+      }
     </div>
   `,
 })
-export class FiltersBarComponent {}
+export class FiltersBarComponent {
+  readonly regions = input<ManagedRegion[]>([]);
+  readonly loading = input(false);
+  readonly filtersApplied = output<OccurrenceStatisticsFilters>();
+
+  readonly from = signal('');
+  readonly to = signal('');
+  readonly regionId = signal('');
+  readonly status = signal<'' | StatisticsStatus>('');
+  readonly invalidPeriod = signal(false);
+
+  setFrom(event: Event) {
+    this.from.set((event.target as HTMLInputElement).value);
+    this.validatePeriod();
+  }
+
+  setTo(event: Event) {
+    this.to.set((event.target as HTMLInputElement).value);
+    this.validatePeriod();
+  }
+
+  setRegion(event: Event) {
+    this.regionId.set((event.target as HTMLSelectElement).value);
+  }
+
+  setStatus(event: Event) {
+    const value = (event.target as HTMLSelectElement).value;
+    if (value === '' || value === 'PENDING' || value === 'CONCLUDED') {
+      this.status.set(value);
+    }
+  }
+
+  applyFilters() {
+    const filters: OccurrenceStatisticsFilters = {};
+    if (this.from()) filters.from = this.from();
+    if (this.to()) filters.to = this.to();
+    if (this.regionId()) filters.regionId = Number(this.regionId());
+    const status = this.status();
+    if (status) filters.status = status;
+    this.filtersApplied.emit(filters);
+  }
+
+  private validatePeriod() {
+    this.invalidPeriod.set(
+      Boolean(this.from() && this.to() && this.from() > this.to()),
+    );
+  }
+}

@@ -1,5 +1,6 @@
-import {Component, signal} from '@angular/core';
 import {CommonModule} from '@angular/common';
+import {Component, computed, input} from '@angular/core';
+import {OccurrenceStatistics} from '../../../../core/services/estatisticas-api.service';
 
 @Component({
   selector: 'app-category-breakdown',
@@ -11,35 +12,41 @@ import {CommonModule} from '@angular/common';
       <div>
         <h2 class="text-lg font-bold text-slate-900 mb-6">Por categoria</h2>
 
-        <div class="space-y-5">
-          @for (cat of categorias(); track cat.nome) {
-            <div>
-              <div
-                class="flex justify-between items-center text-xs font-semibold mb-1.5"
-              >
-                <span class="text-slate-800">{{ cat.nome }}</span>
-                <span class="text-slate-900">{{ cat.valor }}</span>
-              </div>
-              <div
-                class="w-full bg-gray-100 h-2.5 rounded-full overflow-hidden"
-              >
+        @if (categories().length) {
+          <div class="space-y-5">
+            @for (category of categories(); track category.id) {
+              <div>
                 <div
-                  class="bg-emerald-700 h-full rounded-full"
-                  [style.width.%]="cat.porcentagem"
-                ></div>
+                  class="flex justify-between items-center text-xs font-semibold mb-1.5"
+                >
+                  <span class="text-slate-800">{{ category.name }}</span>
+                  <span class="text-slate-900">{{ category.total }}</span>
+                </div>
+                <div
+                  class="w-full bg-gray-100 h-2.5 rounded-full overflow-hidden"
+                >
+                  <div
+                    class="bg-emerald-700 h-full rounded-full"
+                    [style.width.%]="
+                      maxTotal() ? (category.total / maxTotal()) * 100 : 0
+                    "
+                  ></div>
+                </div>
               </div>
-            </div>
-          }
-        </div>
+            }
+          </div>
+        } @else {
+          <p class="text-sm text-gray-400">
+            Não há ocorrências por categoria para os filtros selecionados.
+          </p>
+        }
       </div>
     </div>
   `,
 })
 export class CategoryBreakdownComponent {
-  categorias = signal([
-    {nome: 'Calçadas e vias', valor: 102, porcentagem: 100},
-    {nome: 'Iluminação pública', valor: 78, porcentagem: 76},
-    {nome: 'Limpeza urbana', valor: 42, porcentagem: 41},
-    {nome: 'Drenagem', valor: 26, porcentagem: 25},
-  ]);
+  readonly categories = input.required<OccurrenceStatistics['categories']>();
+  readonly maxTotal = computed(() =>
+    Math.max(0, ...this.categories().map(category => category.total)),
+  );
 }
