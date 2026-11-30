@@ -11,6 +11,7 @@ import {
 } from '../../core/services/regioes-api.service';
 import {SidebarComponent} from '../../shared/components/sidebar/sidebar.component';
 import {AppHeaderComponent} from '../../shared/components/app-header/app-header.component';
+import {apiErrorMessage} from '../../core/http/api-error';
 import {FiltersBarComponent} from './components/filters-bar/filters-bar.component';
 import {MetricsCardsComponent} from './components/metrics-cards/metrics-cards.component';
 import {EvolutionChartComponent} from './components/evolution-chart/evolution-chart.component';
@@ -137,9 +138,12 @@ export class EstatisticasPageComponent implements OnInit {
         this.statistics.set(statistics);
         this.loading.set(false);
       },
-      error: () => {
+      error: error => {
         this.statisticsError.set(
-          'Não foi possível carregar as estatísticas. Tente novamente.',
+          apiErrorMessage(
+            error,
+            'Não foi possível carregar as estatísticas. Tente novamente.',
+          ),
         );
         this.loading.set(false);
       },
@@ -149,8 +153,10 @@ export class EstatisticasPageComponent implements OnInit {
   private loadRegions() {
     this.regionsApi.list().subscribe({
       next: regions => this.regions.set(regions),
-      error: () => {
-        this.regionsError.set('Não foi possível carregar as opções de região.');
+      error: error => {
+        this.regionsError.set(
+          apiErrorMessage(error, 'Não foi possível carregar as opções de região.'),
+        );
       },
     });
   }
