@@ -59,4 +59,15 @@ describe('OccurrenceDetailComponent', () => {
       'http://api.test/occurrences/9/cover',
     );
   });
+
+  it('esconde a foto quando ela não carrega', () => {
+    show(occurrence);
+    const image = photo();
+    expect(image).not.toBeNull();
+
+    image?.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+
+    expect(photo()).toBeNull();
+  });
 });
