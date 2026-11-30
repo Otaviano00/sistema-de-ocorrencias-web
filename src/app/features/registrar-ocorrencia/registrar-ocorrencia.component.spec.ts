@@ -295,6 +295,32 @@ describe('RegistrarOcorrenciaPageComponent', () => {
     expect(router.navigate).not.toHaveBeenCalled();
   });
 
+  it('uses a manual point within 10 meters for preflight and creation', async () => {
+    await render();
+    component.openManualPicker();
+    expect(component.manualPickerOpen()).toBe(true);
+
+    const manual = {
+      latitude: -15.79395,
+      longitude: -47.88282,
+    };
+    component.selectManualLocation(manual);
+    component.openConfirmModal(new Event('submit'));
+    fixture.detectChanges();
+    expect(element().querySelector('[role="dialog"]')?.textContent).toContain(
+      'Lat -15.79395',
+    );
+    component.confirmRegistration();
+
+    expect(registroApi.preflight).toHaveBeenLastCalledWith({
+      ...manual,
+      categoryId: 3,
+    });
+    expect(ocorrenciasApi.create).toHaveBeenCalledWith(
+      expect.objectContaining(manual),
+    );
+  });
+
   it('descarta uma captura antiga que resolve depois da nova', async () => {
     let resolveFirst!: (outcome: GeolocationOutcome) => void;
     let resolveSecond!: (outcome: GeolocationOutcome) => void;
