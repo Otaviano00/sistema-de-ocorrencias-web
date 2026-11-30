@@ -8,7 +8,10 @@ import {
 import {NavigationEnd, NavigationSkipped, Router} from '@angular/router';
 import {catchError, filter, map, of, startWith, switchMap} from 'rxjs';
 import {SidebarComponent} from '../../shared/components/sidebar/sidebar.component';
-import {HeaderComponent} from './components/header/header.component';
+import {AppHeaderComponent} from '../../shared/components/app-header/app-header.component';
+import {PaginationComponent} from '../../shared/components/pagination/pagination.component';
+import {apiErrorMessage} from '../../core/http/api-error';
+import {paginate} from '../../core/pagination/pagination';
 import {MapViewComponent} from './components/map-view/map-view.component';
 import {OccurrenceDetailComponent} from './components/occurrence-detail/occurrence-detail.component';
 import {
@@ -18,17 +21,21 @@ import {
 } from './occurrences.service';
 
 type PointsState =
-  {status: 'loading' | 'error'} | {status: 'ready'; points: OccurrencePoint[]};
+  | {status: 'loading'}
+  | {status: 'error'; message: string}
+  | {status: 'ready'; points: OccurrencePoint[]};
 
 type DetailState =
-  | {status: 'unselected' | 'loading' | 'not-found' | 'error'}
+  | {status: 'unselected' | 'loading' | 'not-found'}
+  | {status: 'error'; message: string}
   | {status: 'ready'; occurrence: OccurrenceDetail};
 
 @Component({
   selector: 'app-mapa-page',
   imports: [
     SidebarComponent,
-    HeaderComponent,
+    AppHeaderComponent,
+    PaginationComponent,
     MapViewComponent,
     OccurrenceDetailComponent,
   ],
@@ -55,16 +62,22 @@ type DetailState =
             Menu
           </button>
         </div>
-        <app-header />
+        <app-header context="Mapa de ocorrências" />
 
         <main class="flex-1 overflow-y-auto p-3 sm:p-6">
           <div class="grid grid-cols-1 gap-6 lg:h-full lg:grid-cols-3">
             <div class="flex min-w-0 flex-col lg:col-span-2">
               <app-map-view
                 class="block flex-1"
-                [points]="points()"
+                [points]="visiblePoints()"
                 [selectedId]="selectedId()"
                 (occurrenceSelected)="selectOccurrence($event)"
+              />
+              <app-pagination
+                [page]="page()"
+                [pageSize]="pageSize"
+                [total]="points().length"
+                (pageChange)="page.set($event)"
               />
               @switch (pointsState().status) {
                 @case ('loading') {
@@ -74,7 +87,7 @@ type DetailState =
                 }
                 @case ('error') {
                   <p role="status" class="mt-2 text-sm text-red-700">
-                    Não foi possível carregar os marcadores.
+                    {{ pointsError() }}
                   </p>
                 }
                 @case ('ready') {
@@ -107,7 +120,7 @@ type DetailState =
                       Ocorrência não encontrada.
                     }
                     @case ('error') {
-                      Não foi possível carregar os detalhes da ocorrência.
+                      {{ detail.message }}
                     }
                   }
                 </div>
@@ -136,7 +149,15 @@ export class MapaPageComponent {
   readonly pointsState = toSignal(
     this.occurrences.list().pipe(
       map((points): PointsState => ({status: 'ready', points})),
-      catchError(() => of<PointsState>({status: 'error'})),
+      catchError(error =>
+        of<PointsState>({
+          status: 'error',
+          message: apiErrorMessage(
+            error,
+            'Não foi possível carregar os marcadores.',
+          ),
+        }),
+      ),
     ),
     {initialValue: {status: 'loading'} as PointsState},
   );
@@ -145,6 +166,15 @@ export class MapaPageComponent {
     const state = this.pointsState();
     return state.status === 'ready' ? state.points : [];
   });
+  readonly pointsError = computed(() => {
+    const state = this.pointsState();
+    return state.status === 'error' ? state.message : '';
+  });
+  readonly page = signal(1);
+  readonly pageSize = 20;
+  readonly visiblePoints = computed(() =>
+    paginate(this.points(), this.page(), this.pageSize),
+  );
 
   readonly detailState = toSignal(
     toObservable(this.selectedId).pipe(
@@ -156,12 +186,17 @@ export class MapaPageComponent {
           map((occurrence): DetailState => ({status: 'ready', occurrence})),
           startWith<DetailState>({status: 'loading'}),
           catchError((error: unknown) =>
-            of<DetailState>({
-              status:
-                error instanceof HttpErrorResponse && error.status === 404
-                  ? 'not-found'
-                  : 'error',
-            }),
+            of<DetailState>(
+              error instanceof HttpErrorResponse && error.status === 404
+                ? {status: 'not-found'}
+                : {
+                    status: 'error',
+                    message: apiErrorMessage(
+                      error,
+                      'Não foi possível carregar os detalhes da ocorrência.',
+                    ),
+                  },
+            ),
           ),
         );
       }),
