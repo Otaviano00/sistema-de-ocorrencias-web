@@ -1,8 +1,8 @@
-import {provideHttpClient} from '@angular/common/http';
+import {HttpErrorResponse, provideHttpClient} from '@angular/common/http';
 import {provideHttpClientTesting} from '@angular/common/http/testing';
 import {ComponentFixture, TestBed} from '@angular/core/testing';
 import {provideRouter} from '@angular/router';
-import {of, Subject} from 'rxjs';
+import {of, Subject, throwError} from 'rxjs';
 import {EstatisticasApiService} from '../../core/services/estatisticas-api.service';
 import {RegioesApiService} from '../../core/services/regioes-api.service';
 import {API_URL} from '../../core/tokens/api-url.token';
@@ -96,5 +96,25 @@ describe('EstatisticasPageComponent', () => {
 
     component.exportPdf();
     expect(statisticsApi.exportPdf).toHaveBeenCalledExactlyOnceWith({});
+  });
+
+  it('informa a falha e não baixa nada quando a exportação falha', () => {
+    statisticsApi.exportPdf.mockReturnValue(
+      throwError(() => new HttpErrorResponse({status: 500})),
+    );
+
+    exportButton()?.click();
+    fixture.detectChanges();
+
+    const alert = (fixture.nativeElement as HTMLElement).querySelector(
+      '#exportar-pdf-erro',
+    );
+    expect(alert?.getAttribute('role')).toBe('alert');
+    expect(alert?.textContent?.trim()).toBe(
+      'Não foi possível exportar o PDF. Tente novamente.',
+    );
+    expect(createObjectURL).not.toHaveBeenCalled();
+    expect(anchorClick).not.toHaveBeenCalled();
+    expect(exportButton()?.disabled).toBe(false);
   });
 });
