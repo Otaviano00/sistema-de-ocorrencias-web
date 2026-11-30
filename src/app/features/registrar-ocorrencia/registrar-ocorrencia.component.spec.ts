@@ -857,5 +857,18 @@ describe('RegistrarOcorrenciaPageComponent', () => {
         image: photo,
       });
     });
+
+    it('recusa arquivos que não são PNG, JPG ou WEBP', async () => {
+      fixture.detectChanges();
+      await settle();
+
+      selectFile(new File(['%PDF'], 'laudo.pdf', {type: 'application/pdf'}));
+
+      expect(
+        element().querySelector('[role="alert"]')?.textContent?.trim(),
+      ).toBe('Envie uma imagem PNG, JPG ou WEBP.');
+      expect(component.photo()).toBeNull();
+      expect(createObjectURL).not.toHaveBeenCalled();
+    });
   });
 });
