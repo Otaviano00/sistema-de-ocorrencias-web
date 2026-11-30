@@ -64,9 +64,13 @@ export interface CurrentLocationInfo {
 }
 
 export interface OccurrencePhotoPreview {
+  file: File;
   fileName: string;
   previewUrl: string;
 }
+
+const ACCEPTED_PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 
 const LOCATION_ERROR_MESSAGES: Record<GeolocationErrorCode, string> = {
   PERMISSION_DENIED:
@@ -414,11 +418,21 @@ const LOADING_LOCATION: CurrentLocationInfo = Object.freeze({
                   <input
                     id="occ-foto"
                     type="file"
-                    accept="image/*"
+                    accept="image/jpeg,image/png,image/webp"
                     (change)="onPhotoSelected($event)"
                     class="sr-only"
                   />
                 </label>
+
+                @if (photoError(); as photoErrorMessage) {
+                  <p
+                    id="occ-foto-erro"
+                    role="alert"
+                    class="text-xs text-rose-700"
+                  >
+                    {{ photoErrorMessage }}
+                  </p>
+                }
 
                 @if (photo(); as currentPhoto) {
                   <div
@@ -648,6 +662,7 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
   );
   descricao = signal('');
   photo = signal<OccurrencePhotoPreview | null>(null);
+  photoError = signal<string | null>(null);
   showConfirmModal = signal(false);
   private readonly confirmDialog =
     viewChild<ElementRef<HTMLDialogElement>>('confirmDialog');
@@ -850,20 +865,30 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
     if (!file) {
       return;
     }
-
-    this.revokeCurrentPhotoUrl();
-    const previewUrl = URL.createObjectURL(file);
-    this.photo.set({
-      fileName: file.name,
-      previewUrl,
-    });
-
     inputEl.value = '';
+
+    if (!ACCEPTED_PHOTO_TYPES.includes(file.type)) {
+      this.photoError.set('Envie uma imagem PNG, JPG ou WEBP.');
+      return;
+    }
+    if (file.size > MAX_PHOTO_BYTES) {
+      this.photoError.set('A imagem deve ter no máximo 5 MB.');
+      return;
+    }
+
+    this.photoError.set(null);
+    this.revokeCurrentPhotoUrl();
+    this.photo.set({
+      file,
+      fileName: file.name,
+      previewUrl: URL.createObjectURL(file),
+    });
   }
 
   removePhoto() {
     this.revokeCurrentPhotoUrl();
     this.photo.set(null);
+    this.photoError.set(null);
   }
 
   openConfirmModal(event: Event) {
@@ -955,6 +980,7 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
     this.registrationPending.set(true);
     this.registrationError.set(null);
     this.registrationSubscription?.unsubscribe();
+    const image = this.photo()?.file;
     this.registrationSubscription = this.ocorrenciasApi
       .create({
         title: this.titulo(),
@@ -962,6 +988,7 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
         latitude: coordinates.latitude,
         longitude: coordinates.longitude,
         categoryId,
+        ...(image && {image}),
       })
       .pipe(take(1))
       .subscribe({
