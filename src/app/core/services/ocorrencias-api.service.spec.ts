@@ -122,4 +122,9 @@ describe('OcorrenciasApiService', () => {
     expect(sent.type).toBe('image/png');
     request.flush({id: 9, status: 'PENDING'});
   });
+
+  it('builds the public photo URL of an occurrence without requesting it', () => {
+    expect(service.coverUrl(9)).toBe('http://api.test/occurrences/9/cover');
+    http.expectNone(() => true);
+  });
 });
