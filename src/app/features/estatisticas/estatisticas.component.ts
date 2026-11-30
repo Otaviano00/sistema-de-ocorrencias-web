@@ -155,7 +155,10 @@ export class EstatisticasPageComponent implements OnInit {
       next: regions => this.regions.set(regions),
       error: error => {
         this.regionsError.set(
-          apiErrorMessage(error, 'Não foi possível carregar as opções de região.'),
+          apiErrorMessage(
+            error,
+            'Não foi possível carregar as opções de região.',
+          ),
         );
       },
     });
