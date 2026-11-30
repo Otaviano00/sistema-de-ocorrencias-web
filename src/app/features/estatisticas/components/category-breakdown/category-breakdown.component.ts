@@ -9,7 +9,7 @@ import {OccurrenceStatistics} from '../../../../core/services/estatisticas-api.s
   imports: [CommonModule, PaginationComponent],
   template: `
     <div
-      class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm flex flex-col justify-between h-full"
+      class="bg-white p-4 sm:p-6 rounded-xl border border-gray-200 shadow-sm flex flex-col justify-between h-full"
     >
       <div>
         <h2 class="text-lg font-bold text-slate-900 mb-6">Por categoria</h2>
@@ -19,9 +19,11 @@ import {OccurrenceStatistics} from '../../../../core/services/estatisticas-api.s
             @for (category of visibleCategories(); track category.id) {
               <div>
                 <div
-                  class="flex justify-between items-center text-xs font-semibold mb-1.5"
+                  class="flex justify-between items-center gap-2 text-xs font-semibold mb-1.5"
                 >
-                  <span class="text-slate-800">{{ category.name }}</span>
+                  <span class="min-w-0 wrap-anywhere text-slate-800">{{
+                    category.name
+                  }}</span>
                   <span class="text-slate-900">{{ category.total }}</span>
                 </div>
                 <div

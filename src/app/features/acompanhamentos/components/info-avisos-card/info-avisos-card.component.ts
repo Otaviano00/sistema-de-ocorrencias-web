@@ -6,7 +6,7 @@ import {CommonModule} from '@angular/common';
   imports: [CommonModule],
   template: `
     <div
-      class="bg-emerald-50/40 p-6 rounded-xl border border-emerald-100 shadow-sm flex flex-col justify-between"
+      class="bg-emerald-50/40 p-4 sm:p-6 rounded-xl border border-emerald-100 shadow-sm flex flex-col justify-between"
     >
       <div>
         <h2 class="text-lg font-bold text-slate-900 mb-4">

@@ -31,7 +31,9 @@ import {RegionDistributionComponent} from './components/region-distribution/regi
     AppHeaderComponent,
   ],
   template: `
-    <div class="flex h-dvh bg-gray-50 text-slate-800 overflow-hidden">
+    <div
+      class="flex min-h-dvh bg-gray-50 text-slate-800 lg:h-dvh lg:overflow-hidden"
+    >
       <!-- Menu Lateral Global -->
       <app-sidebar
         activeItem="estatisticas"
@@ -39,7 +41,7 @@ import {RegionDistributionComponent} from './components/region-distribution/regi
       />
 
       <!-- Conteúdo Principal -->
-      <div class="flex-1 flex flex-col min-w-0 overflow-y-auto">
+      <div class="flex-1 flex flex-col min-w-0 lg:overflow-y-auto">
         <!-- Header Superior -->
         <app-header
           activeItem="estatisticas"
@@ -47,7 +49,9 @@ import {RegionDistributionComponent} from './components/region-distribution/regi
         />
 
         <!-- Corpo da Página -->
-        <main class="flex-1 p-8 max-w-7xl mx-auto w-full flex flex-col">
+        <main
+          class="mx-auto flex w-full max-w-7xl flex-1 flex-col p-3 sm:p-6 lg:p-8"
+        >
           <!-- Título da Seção -->
           <div class="mb-6">
             <span
@@ -82,7 +86,7 @@ import {RegionDistributionComponent} from './components/region-distribution/regi
               {{ statisticsError() }}
               <button
                 type="button"
-                class="underline font-semibold ml-2"
+                class="ml-2 min-h-11 px-1 font-semibold underline"
                 (click)="loadStatistics()"
               >
                 Tentar novamente
@@ -91,11 +95,11 @@ import {RegionDistributionComponent} from './components/region-distribution/regi
           } @else if (statistics(); as data) {
             <app-metrics-cards [summary]="data.summary" />
 
-            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
-              <div class="lg:col-span-2">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6 mb-6">
+              <div class="min-w-0 lg:col-span-2">
                 <app-evolution-chart [evolution]="data.evolution" />
               </div>
-              <div>
+              <div class="min-w-0">
                 <app-category-breakdown [categories]="data.categories" />
               </div>
             </div>
@@ -103,7 +107,7 @@ import {RegionDistributionComponent} from './components/region-distribution/regi
             <app-region-distribution [regions]="data.regions" />
           } @else {
             <div
-              class="bg-white rounded-xl border border-gray-200 p-10 text-center text-gray-500"
+              class="bg-white rounded-xl border border-gray-200 p-6 text-center text-gray-500 sm:p-10"
               role="status"
             >
               Carregando estatísticas...

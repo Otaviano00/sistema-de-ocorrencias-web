@@ -9,11 +9,11 @@ import type {ManagedRegion} from '../../../../core/services/regioes-api.service'
   selector: 'app-filters-bar',
   template: `
     <div
-      class="bg-white p-4 rounded-xl border border-gray-200 shadow-sm flex flex-wrap gap-4 mb-6 items-center"
+      class="mb-4 grid grid-cols-1 items-end gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:mb-6 sm:grid-cols-2 xl:grid-cols-5"
     >
       <select
         aria-label="Filtrar por região"
-        class="bg-gray-50 border border-gray-200 rounded-lg px-3 py-2.5 text-sm text-gray-700 flex-1 min-w-[200px]"
+        class="bg-gray-50 border border-gray-200 min-h-11 w-full min-w-0 rounded-lg px-3 py-2 text-base text-gray-700 lg:text-sm"
         [value]="regionId()"
         (change)="setRegion($event)"
       >
@@ -23,27 +23,23 @@ import type {ManagedRegion} from '../../../../core/services/regioes-api.service'
         }
       </select>
 
-      <label
-        class="flex flex-col gap-1 text-xs text-gray-500 flex-1 min-w-[150px]"
-      >
+      <label class="flex min-w-0 flex-col gap-1 text-xs text-gray-600">
         Data inicial
         <input
           aria-label="Data inicial"
           type="date"
-          class="bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-700"
+          class="bg-gray-50 border border-gray-200 min-h-11 w-full min-w-0 rounded-lg px-3 py-2 text-base text-gray-700 lg:text-sm"
           [value]="from()"
           (change)="setFrom($event)"
         />
       </label>
 
-      <label
-        class="flex flex-col gap-1 text-xs text-gray-500 flex-1 min-w-[150px]"
-      >
+      <label class="flex min-w-0 flex-col gap-1 text-xs text-gray-600">
         Data final
         <input
           aria-label="Data final"
           type="date"
-          class="bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-700"
+          class="bg-gray-50 border border-gray-200 min-h-11 w-full min-w-0 rounded-lg px-3 py-2 text-base text-gray-700 lg:text-sm"
           [value]="to()"
           (change)="setTo($event)"
         />
@@ -51,7 +47,7 @@ import type {ManagedRegion} from '../../../../core/services/regioes-api.service'
 
       <select
         aria-label="Filtrar por status"
-        class="bg-gray-50 border border-gray-200 rounded-lg px-3 py-2.5 text-sm text-gray-700 flex-1 min-w-[180px]"
+        class="bg-gray-50 border border-gray-200 min-h-11 w-full min-w-0 rounded-lg px-3 py-2 text-base text-gray-700 lg:text-sm"
         [value]="status()"
         (change)="setStatus($event)"
       >
@@ -62,14 +58,14 @@ import type {ManagedRegion} from '../../../../core/services/regioes-api.service'
 
       <button
         type="button"
-        class="bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 disabled:cursor-not-allowed text-white font-medium px-6 py-2.5 rounded-lg text-sm shadow-sm transition"
+        class="bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 disabled:cursor-not-allowed text-white font-medium min-h-11 rounded-lg px-3 py-2.5 text-sm shadow-sm transition sm:col-span-2 xl:col-span-1"
         [disabled]="loading() || invalidPeriod()"
         (click)="applyFilters()"
       >
         {{ loading() ? 'Carregando...' : 'Aplicar filtros' }}
       </button>
       @if (invalidPeriod()) {
-        <p class="w-full text-xs text-red-600">
+        <p class="col-span-full text-xs text-red-600" role="status">
           A data inicial deve ser anterior ou igual à data final.
         </p>
       }

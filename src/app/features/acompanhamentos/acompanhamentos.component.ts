@@ -33,17 +33,21 @@ import {
     AppHeaderComponent,
   ],
   template: `
-    <div class="flex h-dvh overflow-hidden bg-gray-50 text-slate-800">
+    <div
+      class="flex min-h-dvh bg-gray-50 text-slate-800 lg:h-dvh lg:overflow-hidden"
+    >
       <app-sidebar
         activeItem="acompanhamentos"
         class="hidden w-64 shrink-0 lg:block"
       />
-      <div class="flex min-w-0 flex-1 flex-col overflow-y-auto">
+      <div class="flex min-w-0 flex-1 flex-col lg:overflow-y-auto">
         <app-header
           activeItem="acompanhamentos"
           context="Acompanhamentos e alertas"
         />
-        <main class="mx-auto flex w-full max-w-7xl flex-1 flex-col p-8">
+        <main
+          class="mx-auto flex w-full max-w-7xl flex-1 flex-col p-3 sm:p-6 lg:p-8"
+        >
           <div class="mb-6">
             <span
               class="text-xs font-semibold uppercase tracking-wider text-emerald-700"
@@ -66,8 +70,8 @@ import {
             <p role="alert" class="mb-4 text-sm text-rose-700">{{ error() }}</p>
           }
           @if (activeTab() === 'occurrences') {
-            <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
-              <div class="lg:col-span-2">
+            <div class="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-3">
+              <div class="min-w-0 lg:col-span-2">
                 <app-acompanhadas-list
                   [acompanhadas]="followUps()"
                   [cancelingId]="cancelingFollowUp()"
@@ -77,8 +81,8 @@ import {
               <app-info-avisos-card />
             </div>
           } @else {
-            <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
-              <div class="lg:col-span-2">
+            <div class="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-3">
+              <div class="min-w-0 lg:col-span-2">
                 <app-meus-monitoramentos-card
                   [monitoramentos]="monitorings()"
                   [cancelingId]="cancelingMonitoring()"

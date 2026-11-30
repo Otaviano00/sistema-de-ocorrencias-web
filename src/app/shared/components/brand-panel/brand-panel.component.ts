@@ -2,12 +2,13 @@ import {Component} from '@angular/core';
 
 @Component({
   selector: 'app-brand-panel',
+  host: {class: 'block shrink-0 lg:w-[44%]'},
   template: `
     <aside
-      class="w-full lg:w-[44%] bg-emerald-50/70 border-b lg:border-b-0 lg:border-r border-emerald-100 p-8 lg:p-12 flex flex-col justify-between shrink-0"
+      class="flex h-full w-full flex-col justify-between border-b border-emerald-100 bg-emerald-50/70 px-4 py-3 sm:px-8 lg:border-r lg:border-b-0 lg:p-12"
     >
       <div>
-        <div class="flex items-center gap-2.5 mb-12">
+        <div class="flex items-center gap-2.5 lg:mb-12">
           <div
             class="bg-emerald-700 text-white w-9 h-9 rounded-lg flex items-center justify-center font-bold text-lg shadow-xs"
           >
@@ -19,22 +20,24 @@ import {Component} from '@angular/core';
         </div>
 
         <span
-          class="text-xs font-bold text-emerald-800 uppercase tracking-wider block mb-3"
+          class="mb-3 hidden text-xs font-bold uppercase tracking-wider text-emerald-800 lg:block"
         >
           Cidade em comum
         </span>
-        <h1
-          class="text-3xl lg:text-4xl font-extrabold text-slate-900 leading-tight mb-4"
+        <p
+          class="mb-4 hidden text-4xl leading-tight font-extrabold text-slate-900 lg:block"
         >
           Uma cidade melhor começa com você.
-        </h1>
-        <p class="text-sm text-gray-600 leading-relaxed max-w-md mb-10">
+        </p>
+        <p
+          class="mb-10 hidden max-w-md text-sm leading-relaxed text-gray-600 lg:block"
+        >
           Registre problemas de infraestrutura, acompanhe a resolução e
           participe das melhorias da sua região.
         </p>
 
         <div
-          class="bg-[#e9efe9] border border-emerald-900/10 rounded-2xl p-5 relative overflow-hidden min-h-[220px] flex flex-col justify-between"
+          class="bg-[#e9efe9] border border-emerald-900/10 rounded-2xl p-5 relative overflow-hidden min-h-[220px] hidden lg:flex flex-col justify-between"
         >
           <div
             class="grid grid-cols-4 gap-2.5 opacity-60 pointer-events-none select-none"
@@ -78,7 +81,7 @@ import {Component} from '@angular/core';
         </div>
       </div>
 
-      <p class="text-[11px] text-gray-500 mt-8">
+      <p class="mt-8 hidden text-[11px] text-gray-500 lg:block">
         Mapa ilustrativo · A participação faz a diferença.
       </p>
     </aside>

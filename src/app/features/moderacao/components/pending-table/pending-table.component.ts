@@ -16,18 +16,20 @@ export interface ModerationRow {
   imports: [PaginationComponent],
   template: `
     <div
-      class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm h-full"
+      class="bg-white p-4 sm:p-6 rounded-xl border border-gray-200 shadow-sm h-full"
     >
       <h2 class="text-lg font-bold text-slate-900 mb-6">
         Ocorrências pendentes
       </h2>
-      <div class="overflow-x-auto">
-        <table class="w-full min-w-[560px] text-left border-collapse">
+      <div class="min-w-0">
+        <table
+          class="w-full table-fixed border-collapse text-left sm:table-auto"
+        >
           <thead>
             <tr class="border-b text-[11px] text-gray-400 uppercase">
               <th class="pb-3">Ocorrência</th>
-              <th class="pb-3">Região</th>
-              <th class="pb-3 text-right">Validação</th>
+              <th class="hidden pb-3 sm:table-cell">Região</th>
+              <th class="w-22 pb-3 text-right sm:w-auto">Validação</th>
             </tr>
           </thead>
           <tbody class="divide-y text-sm">
@@ -39,19 +41,28 @@ export interface ModerationRow {
                 [class.bg-emerald-50]="item.id === selectedId()"
                 (click)="selected.emit(item.id)"
                 (keydown.enter)="selected.emit(item.id)"
-                (keydown.space)="selected.emit(item.id)"
+                (keydown.space)="
+                  $event.preventDefault(); selected.emit(item.id)
+                "
               >
-                <td class="py-3.5">
+                <td class="wrap-anywhere py-3.5 pr-2 sm:pr-3">
                   <span class="text-xs font-mono text-gray-400"
                     >#{{ item.id }}</span
                   >
                   <p class="font-bold">{{ item.title }}</p>
                   <p class="text-xs text-gray-500">{{ item.category }}</p>
+                  <p class="text-xs text-gray-500 sm:hidden">
+                    {{ item.region }}
+                  </p>
                 </td>
-                <td class="py-3.5 text-xs">{{ item.region }}</td>
+                <td
+                  class="hidden wrap-anywhere py-3.5 pr-2 text-xs sm:table-cell"
+                >
+                  {{ item.region }}
+                </td>
                 <td class="py-3.5 text-right text-xs">
                   <span
-                    class="rounded-full px-2 py-1 font-medium"
+                    class="inline-block rounded-full px-2 py-1 text-center font-medium"
                     [class.bg-emerald-50]="item.validated"
                     [class.text-emerald-700]="item.validated"
                     [class.bg-amber-50]="!item.validated"

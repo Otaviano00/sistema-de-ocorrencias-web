@@ -8,20 +8,24 @@ import {OccurrenceStatistics} from '../../../../core/services/estatisticas-api.s
   selector: 'app-region-distribution',
   imports: [CommonModule, PaginationComponent],
   template: `
-    <div class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm mb-8">
+    <div
+      class="bg-white p-4 sm:p-6 rounded-xl border border-gray-200 shadow-sm mb-8"
+    >
       <h2 class="text-lg font-bold text-slate-900 mb-6">
         Distribuição por região
       </h2>
 
       @if (regions().length) {
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div
+          class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6"
+        >
           @for (region of visibleRegions(); track region.id) {
             <div
               class="p-4 rounded-xl bg-gray-50/50 border border-gray-100 flex flex-col justify-between"
             >
               <div>
                 <span
-                  class="text-xs font-bold text-gray-400 uppercase tracking-wider"
+                  class="text-xs font-bold wrap-anywhere text-gray-500 uppercase tracking-wider"
                   >{{ region.name }}</span
                 >
                 <h3 class="text-3xl font-extrabold text-slate-900 my-1">
