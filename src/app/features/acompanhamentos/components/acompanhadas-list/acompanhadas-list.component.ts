@@ -9,7 +9,7 @@ import {OccurrenceFollowUp} from '../../../../core/services/acompanhamentos-api.
   imports: [CommonModule, PaginationComponent],
   template: `
     <div
-      class="flex h-full flex-col rounded-xl border border-gray-200 bg-white p-6 shadow-sm"
+      class="flex h-full flex-col rounded-xl border border-gray-200 bg-white p-4 sm:p-6 shadow-sm"
     >
       <h2 class="text-lg font-bold text-slate-900">Ocorrências acompanhadas</h2>
       <p class="mb-6 text-xs text-gray-500">
@@ -18,9 +18,9 @@ import {OccurrenceFollowUp} from '../../../../core/services/acompanhamentos-api.
       <div class="space-y-4">
         @for (item of visibleItems(); track item.id) {
           <div
-            class="flex items-center justify-between gap-4 border-b border-gray-100 pb-4 last:border-0 last:pb-0"
+            class="flex flex-col items-start gap-3 border-b sm:flex-row sm:items-center sm:justify-between sm:gap-4 border-gray-100 pb-4 last:border-0 last:pb-0"
           >
-            <div>
+            <div class="min-w-0 wrap-anywhere">
               <div class="mb-1 flex items-center gap-2">
                 <span class="font-mono text-xs font-bold text-gray-400"
                   >#{{ item.occurrence.id }}</span
@@ -42,7 +42,7 @@ import {OccurrenceFollowUp} from '../../../../core/services/acompanhamentos-api.
               type="button"
               [disabled]="cancelingId() === item.occurrenceId"
               (click)="cancelRequested.emit(item.occurrenceId)"
-              class="rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
+              class="min-h-11 shrink-0 rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
             >
               {{
                 cancelingId() === item.occurrenceId

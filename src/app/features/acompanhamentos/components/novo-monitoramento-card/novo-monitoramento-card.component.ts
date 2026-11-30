@@ -17,7 +17,7 @@ import {apiErrorMessage} from '../../../../core/http/api-error';
   imports: [CommonModule, FormsModule],
   template: `
     <div
-      class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm flex flex-col justify-between"
+      class="bg-white p-4 sm:p-6 rounded-xl border border-gray-200 shadow-sm flex flex-col justify-between"
     >
       <div>
         <h2 class="text-lg font-bold text-slate-900">Novo monitoramento</h2>
@@ -33,7 +33,7 @@ import {apiErrorMessage} from '../../../../core/http/api-error';
           <select
             id="regiao"
             [(ngModel)]="regionId"
-            class="bg-gray-50 border border-gray-200 rounded-lg px-3 py-2.5 text-sm text-slate-800"
+            class="bg-gray-50 border border-gray-200 min-h-11 min-w-0 w-full rounded-lg px-3 py-2.5 text-base text-slate-800 lg:text-sm"
           >
             <option [ngValue]="null">Todas as regiões</option>
             @for (region of regions(); track region.id) {
@@ -50,7 +50,7 @@ import {apiErrorMessage} from '../../../../core/http/api-error';
           <select
             id="categoria-monitoramento"
             [(ngModel)]="categoryId"
-            class="bg-gray-50 border border-gray-200 rounded-lg px-3 py-2.5 text-sm text-slate-800"
+            class="bg-gray-50 border border-gray-200 min-h-11 min-w-0 w-full rounded-lg px-3 py-2.5 text-base text-slate-800 lg:text-sm"
           >
             <option [ngValue]="null">Todas as categorias</option>
             @for (category of categories(); track category.id) {

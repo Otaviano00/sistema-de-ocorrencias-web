@@ -1,6 +1,7 @@
+import {HttpErrorResponse} from '@angular/common/http';
 import {apiErrorMessage} from '../../core/http/api-error';
 import {Component, inject, signal} from '@angular/core';
-import {Router} from '@angular/router';
+import {ActivatedRoute, Router} from '@angular/router';
 import {AuthApiService} from '../../core/services/auth-api.service';
 import {SessionService} from '../../core/services/session.service';
 import {BrandPanelComponent} from '../../shared/components/brand-panel/brand-panel.component';
@@ -14,20 +15,24 @@ import {
   imports: [BrandPanelComponent, LoginFormComponent],
   template: `
     <div
-      class="min-h-screen bg-[#f9fbf9] text-slate-800 flex flex-col lg:flex-row"
+      class="min-h-dvh bg-[#f9fbf9] text-slate-800 flex flex-col lg:flex-row"
     >
       <app-brand-panel />
-      <div class="flex-1 flex flex-col justify-between p-6 sm:p-8 lg:p-10">
-        <div class="flex justify-end mb-8 lg:mb-0">
+      <div
+        class="flex min-w-0 flex-1 flex-col px-4 pb-6 sm:px-8 sm:pb-8 lg:justify-between lg:p-10"
+      >
+        <div class="flex justify-end lg:mb-0">
           <button
             type="button"
             (click)="goToMap()"
-            class="text-xs font-medium text-gray-600"
+            class="min-h-11 px-2 text-sm font-medium text-gray-600"
           >
             ← Voltar ao mapa
           </button>
         </div>
-        <main class="flex-1 flex items-center justify-center py-4">
+        <main
+          class="flex flex-1 items-start justify-center pb-4 lg:items-center lg:py-4"
+        >
           <div class="w-full max-w-md">
             @if (error()) {
               <p
@@ -52,6 +57,7 @@ import {
 })
 export class LoginPageComponent {
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly auth = inject(AuthApiService);
   private readonly session = inject(SessionService);
   readonly submitting = signal(false);
@@ -71,7 +77,11 @@ export class LoginPageComponent {
             credentials.rememberMe,
           );
           this.submitting.set(false);
-          void this.router.navigate(['/mapa']);
+          const destination =
+            this.route.snapshot.queryParamMap.get('continuar') === 'registro'
+              ? '/registrar-ocorrencia'
+              : '/mapa';
+          void this.router.navigate([destination]);
         },
         error: error => {
           this.submitting.set(false);
@@ -88,6 +98,14 @@ export class LoginPageComponent {
   }
 
   private message(error: unknown): string {
+    if (error instanceof HttpErrorResponse) {
+      if (error.status === 0) {
+        return 'Não foi possível conectar ao Zelar. Verifique sua conexão e tente novamente.';
+      }
+      if (error.status === 401) {
+        return 'E-mail ou senha do Zelar incorretos. Use a mesma conta de app.otav.com.br.';
+      }
+    }
     return apiErrorMessage(error, 'Não foi possível entrar. Tente novamente.');
   }
 }

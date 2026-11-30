@@ -1,6 +1,14 @@
 import {CommonModule} from '@angular/common';
 import {HttpErrorResponse} from '@angular/common/http';
-import {Component, computed, inject, OnInit, signal} from '@angular/core';
+import {
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  OnInit,
+  signal,
+  viewChild,
+} from '@angular/core';
 import {FormBuilder, ReactiveFormsModule, Validators} from '@angular/forms';
 import {
   Category,
@@ -18,10 +26,12 @@ import {PaginationComponent} from '../../../../shared/components/pagination/pagi
   imports: [CommonModule, ReactiveFormsModule, PaginationComponent],
   template: `
     <div
-      class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm flex flex-col justify-between h-full"
+      class="bg-white p-4 sm:p-6 rounded-xl border border-gray-200 shadow-sm flex flex-col justify-between h-full"
     >
       <div>
-        <div class="flex justify-between items-center mb-6">
+        <div
+          class="mb-4 flex flex-wrap items-baseline justify-between gap-2 sm:mb-6"
+        >
           <h2 class="text-lg font-bold text-slate-900">
             Categorias de ocorrência
           </h2>
@@ -34,14 +44,14 @@ import {PaginationComponent} from '../../../../shared/components/pagination/pagi
           <p class="text-sm text-gray-500 mb-8">Carregando categorias...</p>
         } @else {
           <div class="overflow-x-auto mb-8">
-            <table class="w-full text-left border-collapse">
+            <table class="w-full table-fixed border-collapse text-left">
               <thead>
                 <tr
                   class="border-b border-gray-100 text-[11px] font-bold text-gray-400 uppercase tracking-wider"
                 >
                   <th class="pb-3 font-semibold">Nome</th>
-                  <th class="pb-3 font-semibold text-center">Status</th>
-                  <th class="pb-3 font-semibold text-right">Ações</th>
+                  <th class="w-20 pb-3 text-center font-semibold">Status</th>
+                  <th class="w-16 pb-3 text-right font-semibold">Ações</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-gray-100 text-sm">
@@ -49,7 +59,9 @@ import {PaginationComponent} from '../../../../shared/components/pagination/pagi
                   <tr
                     class="odd:bg-white even:bg-gray-50/60 hover:bg-emerald-50/40 transition"
                   >
-                    <td class="py-3.5 font-semibold text-slate-900 text-sm">
+                    <td
+                      class="wrap-anywhere py-2 pr-2 text-sm font-semibold text-slate-900"
+                    >
                       {{ cat.name }}
                     </td>
                     <td class="py-3.5 text-center">
@@ -58,7 +70,7 @@ import {PaginationComponent} from '../../../../shared/components/pagination/pagi
                         (click)="toggleActive(cat)"
                         [disabled]="saving()"
                         [attr.aria-label]="categoryActionLabel(cat)"
-                        class="inline-block text-xs font-medium px-2.5 py-1 rounded disabled:opacity-50"
+                        class="inline-block min-h-11 rounded px-2.5 py-1 text-xs font-medium disabled:opacity-50"
                         [class.bg-emerald-50]="cat.isActive"
                         [class.text-emerald-700]="cat.isActive"
                         [class.bg-amber-50]="!cat.isActive"
@@ -70,7 +82,7 @@ import {PaginationComponent} from '../../../../shared/components/pagination/pagi
                     <td class="py-3.5 text-right text-xs font-medium">
                       <button
                         type="button"
-                        class="text-emerald-700 hover:text-emerald-800"
+                        class="min-h-11 px-2 text-emerald-700 hover:text-emerald-800"
                         (click)="edit(cat)"
                       >
                         Editar
@@ -106,8 +118,9 @@ import {PaginationComponent} from '../../../../shared/components/pagination/pagi
         >
           {{ editingId() ? 'Editar categoria' : 'Nova categoria' }}
         </h3>
-        <div class="flex gap-3">
+        <div class="flex flex-wrap gap-2 sm:gap-3">
           <input
+            #categoryName
             id="category-name"
             type="text"
             formControlName="name"
@@ -118,12 +131,12 @@ import {PaginationComponent} from '../../../../shared/components/pagination/pagi
             "
             maxlength="100"
             placeholder="Nome da categoria"
-            class="flex-1 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+            class="min-h-11 w-full min-w-0 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-base text-slate-800 lg:text-sm xl:w-auto xl:flex-1 focus:outline-none focus:ring-2 focus:ring-emerald-600"
           />
           <button
             type="submit"
             [disabled]="saving()"
-            class="bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white font-medium px-5 py-2 rounded-lg text-sm shadow-sm transition"
+            class="min-h-11 grow rounded-lg bg-emerald-700 px-5 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-emerald-800 disabled:opacity-60 sm:grow-0"
           >
             {{
               saving() ? 'Salvando...' : editingId() ? 'Salvar' : 'Adicionar'
@@ -132,7 +145,7 @@ import {PaginationComponent} from '../../../../shared/components/pagination/pagi
           @if (editingId()) {
             <button
               type="button"
-              class="px-3 py-2 text-sm text-gray-600"
+              class="min-h-11 rounded-lg px-3 py-2 text-sm text-gray-700 hover:bg-gray-100"
               (click)="cancelEdit()"
             >
               Cancelar
@@ -164,6 +177,8 @@ import {PaginationComponent} from '../../../../shared/components/pagination/pagi
 export class CategoriasManagerComponent implements OnInit {
   private readonly api = inject(CategoriasApiService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly categoryName =
+    viewChild<ElementRef<HTMLInputElement>>('categoryName');
 
   readonly categorias = signal<Category[]>([]);
   readonly page = signal(1);
@@ -206,6 +221,7 @@ export class CategoriasManagerComponent implements OnInit {
     this.editingId.set(category.id);
     this.form.setValue({name: category.name});
     this.errorMessage.set('');
+    this.categoryName()?.nativeElement.focus();
   }
 
   cancelEdit(): void {

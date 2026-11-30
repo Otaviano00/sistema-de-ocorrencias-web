@@ -16,10 +16,12 @@ export interface RegisterPayload {
       >
         Faça parte da mudança
       </span>
-      <h2 class="text-3xl font-extrabold text-slate-900 tracking-tight mb-2">
+      <h1
+        class="text-2xl font-extrabold sm:text-3xl text-slate-900 tracking-tight mb-2"
+      >
         Crie sua conta.
-      </h2>
-      <p class="text-sm text-gray-500 mb-7">
+      </h1>
+      <p class="mb-5 text-sm text-gray-500 sm:mb-7">
         Um só lugar para registrar problemas e acompanhar melhorias na sua
         região.
       </p>
@@ -37,7 +39,7 @@ export interface RegisterPayload {
             [value]="fullName()"
             (input)="fullName.set(readInputValue($event))"
             required
-            class="bg-white border border-gray-200 rounded-lg px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:border-emerald-700 transition"
+            class="bg-white border border-gray-200 min-h-11 rounded-lg px-3.5 py-2.5 text-base text-slate-900 lg:text-sm placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:border-emerald-700 transition"
           />
         </div>
 
@@ -53,7 +55,7 @@ export interface RegisterPayload {
             [value]="email()"
             (input)="email.set(readInputValue($event))"
             required
-            class="bg-white border border-gray-200 rounded-lg px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:border-emerald-700 transition"
+            class="bg-white border border-gray-200 min-h-11 rounded-lg px-3.5 py-2.5 text-base text-slate-900 lg:text-sm placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:border-emerald-700 transition"
           />
         </div>
 
@@ -74,7 +76,7 @@ export interface RegisterPayload {
               (input)="password.set(readInputValue($event))"
               minlength="8"
               required
-              class="w-full bg-white border border-gray-200 rounded-lg pl-3.5 pr-10 py-2.5 text-sm text-slate-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:border-emerald-700 transition"
+              class="w-full bg-white border border-gray-200 min-h-11 rounded-lg py-2.5 pr-12 pl-3.5 text-base text-slate-900 lg:text-sm placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:border-emerald-700 transition"
             />
             <button
               type="button"
@@ -82,7 +84,7 @@ export interface RegisterPayload {
               [attr.aria-label]="
                 showPassword() ? 'Ocultar senha' : 'Mostrar senha'
               "
-              class="absolute right-3 text-gray-400 hover:text-gray-700 text-sm focus:outline-none cursor-pointer"
+              class="absolute right-0 flex size-11 items-center justify-center rounded-lg text-sm text-gray-500 hover:text-gray-700 focus-visible:outline-emerald-700 cursor-pointer"
             >
               @if (showPassword()) {
                 <span>🙈</span>
@@ -113,7 +115,7 @@ export interface RegisterPayload {
               (input)="confirmPassword.set(readInputValue($event))"
               minlength="8"
               required
-              class="w-full bg-white border border-gray-200 rounded-lg pl-3.5 pr-10 py-2.5 text-sm text-slate-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:border-emerald-700 transition"
+              class="w-full bg-white border border-gray-200 min-h-11 rounded-lg py-2.5 pr-12 pl-3.5 text-base text-slate-900 lg:text-sm placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:border-emerald-700 transition"
             />
             <button
               type="button"
@@ -123,7 +125,7 @@ export interface RegisterPayload {
                   ? 'Ocultar confirmação de senha'
                   : 'Mostrar confirmação de senha'
               "
-              class="absolute right-3 text-gray-400 hover:text-gray-700 text-sm focus:outline-none cursor-pointer"
+              class="absolute right-0 flex size-11 items-center justify-center rounded-lg text-sm text-gray-500 hover:text-gray-700 focus-visible:outline-emerald-700 cursor-pointer"
             >
               @if (showConfirmPassword()) {
                 <span>🙈</span>

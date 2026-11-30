@@ -18,24 +18,36 @@ import {RegioesManagerComponent} from './components/regioes-manager/regioes-mana
     AppHeaderComponent,
   ],
   template: `
-    <div class="flex h-screen bg-gray-50 text-slate-800 overflow-hidden">
+    <div
+      class="flex min-h-dvh bg-gray-50 text-slate-800 lg:h-dvh lg:overflow-hidden"
+    >
       <!-- Menu Lateral Global (já com Administração atualizado) -->
-      <app-sidebar activeItem="administracao" />
+      <app-sidebar
+        activeItem="administracao"
+        class="hidden w-64 shrink-0 lg:block"
+      />
 
       <!-- Conteúdo Principal -->
-      <div class="flex-1 flex flex-col min-w-0 overflow-y-auto">
+      <div class="flex-1 flex flex-col min-w-0 lg:overflow-y-auto">
         <!-- Header Superior -->
-        <app-header context="Administração do sistema" />
+        <app-header
+          activeItem="administracao"
+          context="Administração do sistema"
+        />
 
         <!-- Corpo da Página -->
-        <main class="flex-1 p-8 max-w-7xl mx-auto w-full flex flex-col">
+        <main
+          class="mx-auto flex w-full max-w-7xl flex-1 flex-col p-3 sm:p-6 lg:p-8"
+        >
           <!-- Cabeçalho e Aviso da Página -->
           <app-admin-header />
 
           <!-- Grid Central (Categorias Esquerda + Regiões Direita) -->
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8 flex-1">
-            <app-categorias-manager />
-            <app-regioes-manager />
+          <div
+            class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 mb-8 flex-1"
+          >
+            <app-categorias-manager class="block min-w-0" />
+            <app-regioes-manager class="block min-w-0" />
           </div>
 
           <!-- Rodapé informativo -->

@@ -5,7 +5,7 @@ import {OccurrenceDetail} from '../../../../core/services/ocorrencias-api.servic
   selector: 'app-moderation-detail',
   template: `
     <div
-      class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm flex flex-col justify-between h-full overflow-y-auto"
+      class="bg-white p-4 sm:p-6 rounded-xl border border-gray-200 shadow-sm flex flex-col justify-between h-full wrap-anywhere lg:overflow-y-auto"
     >
       <div>
         <span class="text-xs font-mono text-gray-400"
@@ -14,7 +14,7 @@ import {OccurrenceDetail} from '../../../../core/services/ocorrencias-api.servic
         <h2 class="text-xl font-bold mb-3">
           Ocorrência #{{ ocorrencia().id }}
         </h2>
-        <div class="flex gap-2 mb-6">
+        <div class="mb-4 flex flex-wrap gap-2 sm:mb-6">
           <span
             class="text-xs bg-amber-50 text-amber-700 px-2 py-1 rounded-full"
             >Pendente</span
@@ -26,7 +26,9 @@ import {OccurrenceDetail} from '../../../../core/services/ocorrencias-api.servic
             >
           }
         </div>
-        <p class="text-sm text-gray-600 mb-6">{{ ocorrencia().description }}</p>
+        <p class="mb-6 wrap-anywhere text-sm whitespace-pre-wrap text-gray-600">
+          {{ ocorrencia().description }}
+        </p>
         <div class="p-4 rounded-xl bg-gray-50 mb-6">
           <h3 class="font-bold text-sm">{{ ocorrencia().region }}</h3>
           <p class="text-xs text-gray-500">
@@ -41,7 +43,7 @@ import {OccurrenceDetail} from '../../../../core/services/ocorrencias-api.servic
             type="button"
             [disabled]="saving()"
             (click)="validate.emit()"
-            class="bg-amber-600 disabled:opacity-50 text-white py-3 rounded-xl text-sm"
+            class="bg-amber-600 disabled:opacity-50 text-white min-h-11 py-3 rounded-xl text-sm"
           >
             Validar ocorrência
           </button>
@@ -50,7 +52,7 @@ import {OccurrenceDetail} from '../../../../core/services/ocorrencias-api.servic
           type="button"
           [disabled]="saving() || !validated()"
           (click)="conclude.emit()"
-          class="bg-emerald-700 disabled:opacity-50 text-white py-3 rounded-xl text-sm"
+          class="bg-emerald-700 disabled:opacity-50 text-white min-h-11 py-3 rounded-xl text-sm"
         >
           Confirmar resolução e concluir
         </button>

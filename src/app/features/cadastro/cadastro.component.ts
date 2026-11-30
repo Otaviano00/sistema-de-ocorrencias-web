@@ -15,20 +15,24 @@ import {
   imports: [BrandPanelComponent, RegisterFormComponent],
   template: `
     <div
-      class="min-h-screen bg-[#f9fbf9] text-slate-800 flex flex-col lg:flex-row"
+      class="min-h-dvh bg-[#f9fbf9] text-slate-800 flex flex-col lg:flex-row"
     >
       <app-brand-panel />
-      <div class="flex-1 flex flex-col justify-between p-6 sm:p-8 lg:p-10">
-        <div class="flex justify-end mb-6 lg:mb-0">
+      <div
+        class="flex min-w-0 flex-1 flex-col px-4 pb-6 sm:px-8 sm:pb-8 lg:justify-between lg:p-10"
+      >
+        <div class="flex justify-end lg:mb-0">
           <button
             type="button"
             (click)="goToMap()"
-            class="text-xs font-medium text-gray-600"
+            class="min-h-11 px-2 text-sm font-medium text-gray-600"
           >
             ← Voltar ao mapa
           </button>
         </div>
-        <main class="flex-1 flex items-center justify-center py-4">
+        <main
+          class="flex flex-1 items-start justify-center pb-4 lg:items-center lg:py-4"
+        >
           <div class="w-full max-w-md">
             @if (error()) {
               <p

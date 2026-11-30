@@ -1,4 +1,15 @@
-import {Component, computed, inject, OnInit, signal} from '@angular/core';
+import {DOCUMENT} from '@angular/common';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  Injector,
+  OnInit,
+  signal,
+  viewChild,
+} from '@angular/core';
 import {
   CreatedOccurrence,
   OccurrenceDetail,
@@ -25,11 +36,18 @@ import {
     AppHeaderComponent,
   ],
   template: `
-    <div class="flex h-screen bg-gray-50 text-slate-800 overflow-hidden">
-      <app-sidebar activeItem="moderacao" />
-      <div class="flex-1 flex flex-col min-w-0 overflow-y-auto">
-        <app-header context="Painel de moderação" />
-        <main class="flex-1 p-8 max-w-7xl mx-auto w-full flex flex-col">
+    <div
+      class="flex min-h-dvh bg-gray-50 text-slate-800 lg:h-dvh lg:overflow-hidden"
+    >
+      <app-sidebar
+        activeItem="moderacao"
+        class="hidden w-64 shrink-0 lg:block"
+      />
+      <div class="flex-1 flex flex-col min-w-0 lg:overflow-y-auto">
+        <app-header activeItem="moderacao" context="Painel de moderação" />
+        <main
+          class="mx-auto flex w-full max-w-7xl flex-1 flex-col p-3 sm:p-6 lg:p-8"
+        >
           <div class="mb-6">
             <span class="text-xs font-semibold text-emerald-700 uppercase"
               >Painel de moderação</span
@@ -46,15 +64,23 @@ import {
             [pending]="occurrences().length"
             [validated]="validatedCount()"
           />
-          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8 flex-1">
-            <div class="lg:col-span-2">
+          <div
+            class="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6 mb-8 flex-1"
+          >
+            <div class="min-w-0 lg:col-span-2">
               <app-pending-table
                 [occurrences]="rows()"
                 [selectedId]="selectedId()"
-                (selected)="select($event)"
+                (selected)="select($event, true)"
               />
             </div>
-            <div>
+            <div
+              #detailPanel
+              role="region"
+              aria-label="Detalhes da moderação"
+              tabindex="-1"
+              class="min-w-0 rounded-xl focus-visible:outline-emerald-700"
+            >
               @if (detail(); as occurrence) {
                 <app-moderation-detail
                   [ocorrencia]="occurrence"
@@ -73,6 +99,10 @@ import {
 })
 export class ModeracaoPageComponent implements OnInit {
   private readonly api = inject(OcorrenciasApiService);
+  private readonly document = inject(DOCUMENT);
+  private readonly injector = inject(Injector);
+  private readonly detailPanel =
+    viewChild<ElementRef<HTMLElement>>('detailPanel');
   readonly occurrences = signal<OccurrenceMarker[]>([]);
   readonly detail = signal<OccurrenceDetail | null>(null);
   readonly selectedId = signal<number | null>(null);
@@ -106,12 +136,29 @@ export class ModeracaoPageComponent implements OnInit {
     });
   }
 
-  select(id: number): void {
+  select(id: number, revealDetail = false): void {
     this.selectedId.set(id);
+    this.detail.set(null);
     this.api.getById(id).subscribe({
-      next: detail => this.detail.set(detail),
+      next: detail => {
+        if (this.selectedId() !== id) return;
+        this.detail.set(detail);
+        if (
+          revealDetail &&
+          this.document.defaultView?.matchMedia?.('(width < 64rem)').matches
+        ) {
+          afterNextRender(
+            () => {
+              if (this.selectedId() === id) {
+                this.detailPanel()?.nativeElement.focus();
+              }
+            },
+            {injector: this.injector},
+          );
+        }
+      },
       error: error => {
-        this.detail.set(null);
+        if (this.selectedId() !== id) return;
         this.error.set(
           apiErrorMessage(
             error,

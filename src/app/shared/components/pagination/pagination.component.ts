@@ -15,7 +15,7 @@ import {paginationRange} from '../../../core/pagination/pagination';
             type="button"
             [disabled]="currentPage() <= 1"
             (click)="pageChange.emit(currentPage() - 1)"
-            class="rounded-lg border border-gray-200 px-3 py-1.5 font-medium disabled:cursor-not-allowed disabled:opacity-40"
+            class="min-h-11 rounded-lg border border-gray-200 px-2.5 py-1.5 font-medium sm:px-3 lg:min-h-0 disabled:cursor-not-allowed disabled:opacity-40"
           >
             Anterior
           </button>
@@ -24,7 +24,7 @@ import {paginationRange} from '../../../core/pagination/pagination';
             type="button"
             [disabled]="currentPage() >= totalPages()"
             (click)="pageChange.emit(currentPage() + 1)"
-            class="rounded-lg border border-gray-200 px-3 py-1.5 font-medium disabled:cursor-not-allowed disabled:opacity-40"
+            class="min-h-11 rounded-lg border border-gray-200 px-2.5 py-1.5 font-medium sm:px-3 lg:min-h-0 disabled:cursor-not-allowed disabled:opacity-40"
           >
             Próxima
           </button>

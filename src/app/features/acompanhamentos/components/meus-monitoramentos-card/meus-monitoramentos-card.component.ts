@@ -7,14 +7,16 @@ import {Monitoring} from '../../../../core/services/monitoramentos-api.service';
   selector: 'app-meus-monitoramentos-card',
   imports: [PaginationComponent],
   template: `
-    <div class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
+    <div
+      class="bg-white p-4 sm:p-6 rounded-xl border border-gray-200 shadow-sm"
+    >
       <h2 class="text-lg font-bold text-slate-900 mb-6">Seus monitoramentos</h2>
       <div class="space-y-4">
         @for (item of visibleItems(); track item.id) {
           <div
-            class="flex items-center justify-between gap-4 border-b border-gray-100 pb-4 last:border-0 last:pb-0"
+            class="flex flex-col items-start gap-3 border-b sm:flex-row sm:items-center sm:justify-between sm:gap-4 border-gray-100 pb-4 last:border-0 last:pb-0"
           >
-            <div>
+            <div class="min-w-0 wrap-anywhere">
               <h3 class="font-bold text-slate-900 text-sm">
                 {{ title(item) }}
               </h3>
@@ -24,7 +26,7 @@ import {Monitoring} from '../../../../core/services/monitoramentos-api.service';
               type="button"
               [disabled]="cancelingId() === item.id"
               (click)="cancelRequested.emit(item.id)"
-              class="rounded-lg bg-rose-50 px-3 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-100 disabled:opacity-50"
+              class="min-h-11 shrink-0 rounded-lg bg-rose-50 px-3 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-100 disabled:opacity-50"
             >
               {{
                 cancelingId() === item.id

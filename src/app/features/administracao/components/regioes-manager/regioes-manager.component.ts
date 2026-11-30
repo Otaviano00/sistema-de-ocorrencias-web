@@ -14,10 +14,10 @@ import {PaginationComponent} from '../../../../shared/components/pagination/pagi
   imports: [CommonModule, PaginationComponent],
   template: `
     <div
-      class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm flex flex-col justify-between h-full"
+      class="bg-white p-4 sm:p-6 rounded-xl border border-gray-200 shadow-sm flex flex-col justify-between h-full"
     >
       <div>
-        <div class="flex justify-between items-center mb-4">
+        <div class="mb-4 flex flex-wrap items-baseline justify-between gap-2">
           <h2 class="text-lg font-bold text-slate-900">Regiões atendidas</h2>
           <span class="text-xs text-gray-400">{{ activeCount() }} ativas</span>
         </div>
@@ -34,12 +34,12 @@ import {PaginationComponent} from '../../../../shared/components/pagination/pagi
             (input)="query.set(readValue($event))"
             placeholder="Buscar bairro reconhecido"
             minlength="3"
-            class="flex-1 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
+            class="min-h-11 min-w-0 flex-1 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-base lg:text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
           />
           <button
             type="submit"
             [disabled]="loading() || query().trim().length < 3"
-            class="bg-emerald-700 disabled:opacity-50 text-white px-4 rounded-lg text-sm"
+            class="min-h-11 shrink-0 rounded-lg bg-emerald-700 px-4 text-sm text-white disabled:opacity-50"
           >
             Buscar
           </button>
@@ -54,8 +54,8 @@ import {PaginationComponent} from '../../../../shared/components/pagination/pagi
         @if (results().length) {
           <ul class="mb-2 divide-y divide-gray-100 border rounded-lg">
             @for (result of visibleResults(); track result.providerId) {
-              <li class="p-3 flex items-center justify-between gap-3">
-                <div>
+              <li class="flex items-center justify-between gap-2 p-3">
+                <div class="min-w-0 wrap-anywhere">
                   <p class="text-sm font-semibold text-slate-900">
                     {{ result.name }}
                   </p>
@@ -67,7 +67,7 @@ import {PaginationComponent} from '../../../../shared/components/pagination/pagi
                   type="button"
                   [disabled]="savingProviderId() === result.providerId"
                   (click)="activate(result)"
-                  class="text-xs font-semibold text-emerald-700 disabled:opacity-50"
+                  class="min-h-11 shrink-0 px-2 text-xs font-semibold text-emerald-700 disabled:opacity-50"
                 >
                   Ativar
                 </button>
@@ -83,13 +83,13 @@ import {PaginationComponent} from '../../../../shared/components/pagination/pagi
         }
 
         <div class="overflow-x-auto mb-6">
-          <table class="w-full text-left border-collapse">
+          <table class="w-full table-fixed border-collapse text-left">
             <thead>
               <tr
                 class="border-b border-gray-100 text-[11px] font-bold text-gray-400 uppercase"
               >
                 <th class="pb-3">Região</th>
-                <th class="pb-3 text-right">Atendimento</th>
+                <th class="w-25 pb-3 text-right sm:w-36">Atendimento</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-gray-100 text-sm">
@@ -97,36 +97,40 @@ import {PaginationComponent} from '../../../../shared/components/pagination/pagi
                 <tr
                   class="odd:bg-white even:bg-gray-50/60 hover:bg-emerald-50/40"
                 >
-                  <td class="py-3.5">
+                  <td class="wrap-anywhere py-2 pr-2">
                     <p class="font-bold text-slate-900">{{ region.name }}</p>
                     <p class="text-xs text-gray-400">{{ context(region) }}</p>
                   </td>
-                  <td class="py-3.5 text-right space-x-3 text-xs">
-                    @if (region.isActive) {
-                      <span
-                        class="bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded"
-                        >Ativa</span
-                      >
-                      <button
-                        type="button"
-                        (click)="deactivate(region)"
-                        class="text-gray-500"
-                      >
-                        Desativar
-                      </button>
-                    } @else {
-                      <span
-                        class="bg-amber-50 text-amber-700 px-2 py-0.5 rounded"
-                        >Inativa</span
-                      >
-                      <button
-                        type="button"
-                        (click)="reactivate(region)"
-                        class="text-emerald-700 font-semibold"
-                      >
-                        Ativar
-                      </button>
-                    }
+                  <td class="py-2 text-right text-xs">
+                    <div
+                      class="flex flex-wrap items-center justify-end gap-x-2"
+                    >
+                      @if (region.isActive) {
+                        <span
+                          class="bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded"
+                          >Ativa</span
+                        >
+                        <button
+                          type="button"
+                          (click)="deactivate(region)"
+                          class="min-h-11 px-2 text-gray-600"
+                        >
+                          Desativar
+                        </button>
+                      } @else {
+                        <span
+                          class="bg-amber-50 text-amber-700 px-2 py-0.5 rounded"
+                          >Inativa</span
+                        >
+                        <button
+                          type="button"
+                          (click)="reactivate(region)"
+                          class="min-h-11 px-2 font-semibold text-emerald-700"
+                        >
+                          Ativar
+                        </button>
+                      }
+                    </div>
                   </td>
                 </tr>
               } @empty {

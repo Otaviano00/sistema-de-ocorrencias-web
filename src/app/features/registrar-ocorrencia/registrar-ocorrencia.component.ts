@@ -1,10 +1,13 @@
 import {
   Component,
+  ElementRef,
   OnDestroy,
   OnInit,
+  afterRenderEffect,
   computed,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
 import {HttpErrorResponse} from '@angular/common/http';
 import {Router} from '@angular/router';
@@ -37,6 +40,7 @@ import {AppHeaderComponent} from '../../shared/components/app-header/app-header.
 export type RegionCheckState =
   | {status: 'idle'}
   | {status: 'checking'}
+  | {status: 'login-required'}
   | {status: 'allowed'; neighborhood: string | null; regionName: string}
   | {status: 'blocked'; neighborhood: string | null; message: string};
 
@@ -91,17 +95,23 @@ const LOADING_LOCATION: CurrentLocationInfo = Object.freeze({
     ManualLocationPickerComponent,
   ],
   template: `
-    <div class="flex h-screen bg-gray-50 text-slate-800 overflow-hidden">
-      <app-sidebar activeItem="registrar" />
+    <div
+      class="flex min-h-dvh bg-gray-50 text-slate-800 lg:h-dvh lg:overflow-hidden"
+    >
+      <app-sidebar
+        activeItem="registrar"
+        class="hidden w-64 shrink-0 lg:block"
+      />
 
       <div class="flex-1 flex flex-col min-w-0">
         <app-header
+          activeItem="registrar"
           [locationLabel]="location().label"
           context="Registrar ocorrência"
         />
 
         <!-- Conteúdo Principal -->
-        <main class="flex-1 p-6 lg:p-8 overflow-y-auto">
+        <main class="flex-1 p-3 sm:p-6 lg:overflow-y-auto lg:p-8">
           <div class="max-w-3xl mx-auto">
             <div
               class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6"
@@ -126,7 +136,7 @@ const LOADING_LOCATION: CurrentLocationInfo = Object.freeze({
               <button
                 type="button"
                 (click)="goToMap()"
-                class="bg-white hover:bg-gray-50 border border-gray-200 text-slate-800 font-medium px-4 py-2 rounded-lg text-sm transition cursor-pointer self-start sm:self-auto"
+                class="bg-white hover:bg-gray-50 border border-gray-200 text-slate-800 font-medium px-4 py-2 rounded-lg text-sm transition min-h-11 cursor-pointer self-start sm:self-auto"
               >
                 ← Voltar ao mapa
               </button>
@@ -165,23 +175,23 @@ const LOADING_LOCATION: CurrentLocationInfo = Object.freeze({
                 <button
                   type="button"
                   (click)="capturarLocalizacao()"
-                  class="text-xs font-semibold text-rose-700 hover:text-rose-900 underline-offset-2 hover:underline cursor-pointer shrink-0"
+                  class="text-xs font-semibold text-rose-700 hover:text-rose-900 underline-offset-2 hover:underline min-h-11 cursor-pointer shrink-0"
                 >
                   Tentar novamente
                 </button>
               } @else if (location().status === 'located') {
-                <div class="flex items-center gap-3">
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <button
                     type="button"
                     (click)="openManualPicker()"
-                    class="text-xs font-semibold text-emerald-800 hover:text-emerald-950 underline-offset-2 hover:underline cursor-pointer shrink-0"
+                    class="text-xs font-semibold text-emerald-800 hover:text-emerald-950 underline-offset-2 hover:underline min-h-11 cursor-pointer shrink-0"
                   >
                     Escolher no mapa
                   </button>
                   <button
                     type="button"
                     (click)="capturarLocalizacao()"
-                    class="text-xs font-semibold text-emerald-800 hover:text-emerald-950 underline-offset-2 hover:underline cursor-pointer shrink-0"
+                    class="text-xs font-semibold text-emerald-800 hover:text-emerald-950 underline-offset-2 hover:underline min-h-11 cursor-pointer shrink-0"
                   >
                     Atualizar localização
                   </button>
@@ -198,7 +208,7 @@ const LOADING_LOCATION: CurrentLocationInfo = Object.freeze({
                   <button
                     type="button"
                     (click)="closeManualPicker()"
-                    class="text-xs font-semibold text-slate-600"
+                    class="min-h-11 px-2 text-xs font-semibold text-slate-600"
                   >
                     Fechar
                   </button>
@@ -242,6 +252,12 @@ const LOADING_LOCATION: CurrentLocationInfo = Object.freeze({
                           Região atendida: {{ check.regionName }}
                         </p>
                       }
+                      @case ('login-required') {
+                        <p class="font-semibold text-slate-700">
+                          Entre na sua conta do Zelar para verificar a região e
+                          registrar a ocorrência.
+                        </p>
+                      }
                       @case ('blocked') {
                         @if (check.neighborhood) {
                           <p class="font-bold text-slate-900">
@@ -253,11 +269,19 @@ const LOADING_LOCATION: CurrentLocationInfo = Object.freeze({
                     }
                   </div>
 
-                  @if (check.status === 'blocked') {
+                  @if (check.status === 'login-required') {
+                    <button
+                      type="button"
+                      (click)="goToLogin()"
+                      class="min-h-11 shrink-0 rounded-lg bg-emerald-700 px-3 text-sm font-semibold text-white hover:bg-emerald-800"
+                    >
+                      Entrar para continuar
+                    </button>
+                  } @else if (check.status === 'blocked') {
                     <button
                       type="button"
                       (click)="capturarLocalizacao()"
-                      class="text-xs font-semibold text-rose-700 hover:text-rose-900 underline-offset-2 hover:underline cursor-pointer shrink-0"
+                      class="text-xs font-semibold text-rose-700 hover:text-rose-900 underline-offset-2 hover:underline min-h-11 cursor-pointer shrink-0"
                     >
                       Tentar novamente
                     </button>
@@ -269,12 +293,12 @@ const LOADING_LOCATION: CurrentLocationInfo = Object.freeze({
             <!-- Formulário de Registro -->
             <form
               (submit)="openConfirmModal($event)"
-              class="bg-white border border-gray-200 rounded-2xl p-6 shadow-2xs space-y-5"
+              class="bg-white border border-gray-200 rounded-2xl p-4 shadow-2xs space-y-5 sm:p-6"
             >
               <div class="flex flex-col gap-1.5">
                 <label
                   for="occ-titulo"
-                  class="text-xs font-bold text-slate-800"
+                  class="text-sm font-semibold text-slate-800"
                 >
                   Título da ocorrência
                 </label>
@@ -285,14 +309,14 @@ const LOADING_LOCATION: CurrentLocationInfo = Object.freeze({
                   [value]="titulo()"
                   (input)="titulo.set(readInputValue($event))"
                   required
-                  class="bg-white border border-gray-200 rounded-lg px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-700"
+                  class="bg-white border border-gray-200 min-h-11 min-w-0 w-full rounded-lg px-3.5 py-2.5 text-base text-slate-900 lg:text-sm placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-700"
                 />
               </div>
 
               <div class="flex flex-col gap-1.5">
                 <label
                   for="occ-categoria"
-                  class="text-xs font-bold text-slate-800"
+                  class="text-sm font-semibold text-slate-800"
                 >
                   Categoria
                 </label>
@@ -300,7 +324,7 @@ const LOADING_LOCATION: CurrentLocationInfo = Object.freeze({
                   id="occ-categoria"
                   [disabled]="!categoriaHabilitada()"
                   (change)="selecionarCategoria(readSelectValue($event))"
-                  class="bg-white border border-gray-200 rounded-lg px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-700 disabled:bg-gray-100 disabled:cursor-not-allowed"
+                  class="bg-white border border-gray-200 min-h-11 min-w-0 w-full rounded-lg px-3.5 py-2.5 text-base text-slate-900 lg:text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700 disabled:bg-gray-100 disabled:cursor-not-allowed"
                 >
                   @for (item of categorias(); track item.id) {
                     <option
@@ -349,7 +373,7 @@ const LOADING_LOCATION: CurrentLocationInfo = Object.freeze({
               <div class="flex flex-col gap-1.5">
                 <label
                   for="occ-descricao"
-                  class="text-xs font-bold text-slate-800"
+                  class="text-sm font-semibold text-slate-800"
                 >
                   Descrição
                 </label>
@@ -360,7 +384,7 @@ const LOADING_LOCATION: CurrentLocationInfo = Object.freeze({
                   [value]="descricao()"
                   (input)="descricao.set(readTextareaValue($event))"
                   required
-                  class="bg-white border border-gray-200 rounded-lg px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-700"
+                  class="bg-white border border-gray-200 min-h-11 min-w-0 w-full rounded-lg px-3.5 py-2.5 text-base text-slate-900 lg:text-sm placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-700"
                 ></textarea>
               </div>
 
@@ -369,7 +393,7 @@ const LOADING_LOCATION: CurrentLocationInfo = Object.freeze({
                 <div class="flex items-center justify-between">
                   <label
                     for="occ-foto"
-                    class="text-xs font-bold text-slate-800"
+                    class="text-sm font-semibold text-slate-800"
                   >
                     Foto da ocorrência
                   </label>
@@ -382,7 +406,7 @@ const LOADING_LOCATION: CurrentLocationInfo = Object.freeze({
                 >
                   <span class="text-lg mb-1" aria-hidden="true">📷</span>
                   <span class="text-xs font-semibold text-slate-800">
-                    Clique para escolher uma imagem
+                    Escolher uma imagem
                   </span>
                   <span class="text-[11px] text-gray-500 mt-0.5">
                     PNG, JPG ou WEBP · Ajuda na validação da ocorrência
@@ -412,14 +436,16 @@ const LOADING_LOCATION: CurrentLocationInfo = Object.freeze({
                         >
                           {{ currentPhoto.fileName }}
                         </p>
-                        <p class="text-[11px] text-emerald-700">Foto anexada</p>
+                        <p class="text-[11px] text-emerald-700">
+                          Foto selecionada
+                        </p>
                       </div>
                     </div>
 
                     <button
                       type="button"
                       (click)="removePhoto()"
-                      class="text-xs font-medium text-rose-600 hover:text-rose-700 px-2.5 py-1 rounded-lg hover:bg-rose-50 transition cursor-pointer shrink-0"
+                      class="min-h-11 text-xs font-medium text-rose-600 hover:text-rose-700 px-2.5 py-1 rounded-lg hover:bg-rose-50 transition min-h-11 cursor-pointer shrink-0"
                     >
                       Remover
                     </button>
@@ -427,7 +453,10 @@ const LOADING_LOCATION: CurrentLocationInfo = Object.freeze({
                 }
               </div>
 
-              @if (registrationError(); as errorMessage) {
+              @if (
+                !showConfirmModal() && registrationError();
+                as errorMessage
+              ) {
                 <p
                   role="alert"
                   class="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3.5 py-2.5"
@@ -436,11 +465,11 @@ const LOADING_LOCATION: CurrentLocationInfo = Object.freeze({
                 </p>
               }
 
-              <div class="flex items-center justify-end gap-3 pt-2">
+              <div class="flex flex-wrap gap-2 pt-2 sm:justify-end sm:gap-3">
                 <button
                   type="button"
                   (click)="goToMap()"
-                  class="bg-white hover:bg-gray-50 border border-gray-200 text-slate-700 font-medium px-4 py-2.5 rounded-lg text-sm transition cursor-pointer"
+                  class="bg-white hover:bg-gray-50 border border-gray-200 text-slate-700 font-medium min-h-11 grow px-4 py-2.5 rounded-lg text-sm transition cursor-pointer sm:grow-0"
                 >
                   Cancelar
                 </button>
@@ -448,7 +477,7 @@ const LOADING_LOCATION: CurrentLocationInfo = Object.freeze({
                 <button
                   type="submit"
                   [disabled]="!registroLiberado() || preflightPending()"
-                  class="bg-emerald-800 hover:bg-emerald-900 disabled:hover:bg-emerald-800 text-white font-semibold px-5 py-2.5 rounded-lg text-sm transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  class="bg-emerald-800 hover:bg-emerald-900 disabled:hover:bg-emerald-800 text-white font-semibold min-h-11 grow px-5 py-2.5 rounded-lg text-sm transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed sm:grow-0"
                 >
                   Confirmar
                 </button>
@@ -461,111 +490,126 @@ const LOADING_LOCATION: CurrentLocationInfo = Object.freeze({
 
     <!-- Pop-up de Revisão e Confirmação -->
     @if (showConfirmModal()) {
-      <div
-        class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-4"
+      <dialog
+        #confirmDialog
+        class="fixed inset-x-0 bottom-0 m-0 mt-auto max-h-[calc(100dvh-1rem)] w-full max-w-none overflow-hidden rounded-t-2xl bg-white text-slate-800 shadow-xl backdrop:bg-slate-900/50 sm:inset-0 sm:m-auto sm:max-w-lg sm:rounded-2xl"
         role="dialog"
-        aria-modal="true"
         aria-labelledby="confirm-modal-title"
+        (cancel)="$event.preventDefault(); closeConfirmModal()"
       >
-        <div
-          class="bg-white border border-gray-200 rounded-2xl max-w-lg w-full p-6 shadow-xl space-y-5 max-h-[90vh] overflow-y-auto"
-        >
-          <div>
-            <span
-              class="text-[11px] font-bold text-emerald-800 uppercase tracking-wider block mb-1"
-            >
-              Revisão do registro
-            </span>
-            <h2
-              id="confirm-modal-title"
-              class="text-xl font-extrabold text-slate-900"
-            >
-              Revise e confirme sua ocorrência
-            </h2>
-            <p class="text-xs text-gray-500 mt-1">
-              Confira os dados abaixo antes de confirmar o pedido de registro na
-              sua localização atual.
-            </p>
-          </div>
-
+        <div class="flex max-h-[calc(100dvh-1rem)] flex-col sm:max-h-[90dvh]">
           <div
-            class="bg-gray-50 border border-gray-200/80 rounded-xl p-4 space-y-3 text-sm"
+            class="min-h-0 space-y-5 overflow-y-auto overscroll-contain p-4 sm:p-6"
           >
             <div>
               <span
-                class="text-[11px] font-semibold text-gray-400 uppercase block"
-                >Título</span
+                class="text-[11px] font-bold text-emerald-800 uppercase tracking-wider block mb-1"
               >
-              <p class="font-semibold text-slate-900">{{ titulo() }}</p>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <span
-                  class="text-[11px] font-semibold text-gray-400 uppercase block"
-                  >Categoria</span
-                >
-                <p class="font-medium text-slate-800">
-                  {{ categoriaSelecionada()?.name }}
-                </p>
-              </div>
-              <div>
-                <span
-                  class="text-[11px] font-semibold text-gray-400 uppercase block"
-                  >Localização atual</span
-                >
-                <p class="font-medium text-slate-800">
-                  @if (manualCoordinates(); as manual) {
-                    Lat {{ manual.latitude.toFixed(5) }}, Lng
-                    {{ manual.longitude.toFixed(5) }}
-                  } @else {
-                    {{ location().coordsText }}
-                  }
-                </p>
-              </div>
-            </div>
-
-            <div>
-              <span
-                class="text-[11px] font-semibold text-gray-400 uppercase block"
-                >Descrição</span
+                Revisão do registro
+              </span>
+              <h2
+                id="confirm-modal-title"
+                class="text-xl font-extrabold text-slate-900"
               >
-              <p
-                class="text-gray-700 text-xs leading-relaxed whitespace-pre-line"
-              >
-                {{ descricao() }}
+                Revise e confirme sua ocorrência
+              </h2>
+              <p class="text-xs text-gray-500 mt-1">
+                Confira os dados abaixo antes de confirmar o pedido de registro
+                na sua localização atual.
               </p>
             </div>
 
-            <div>
-              <span
-                class="text-[11px] font-semibold text-gray-400 uppercase block mb-1"
-                >Foto</span
-              >
-              @if (photo(); as currentPhoto) {
-                <div class="flex items-center gap-3">
-                  <img
-                    [src]="currentPhoto.previewUrl"
-                    [alt]="currentPhoto.fileName"
-                    class="w-14 h-14 rounded-lg object-cover border border-gray-200 shrink-0"
-                  />
-                  <span class="text-xs font-medium text-slate-800 truncate">
-                    {{ currentPhoto.fileName }}
-                  </span>
+            <div
+              class="bg-gray-50 border border-gray-200/80 rounded-xl p-4 space-y-3 text-sm wrap-anywhere"
+            >
+              <div>
+                <span
+                  class="text-[11px] font-semibold text-gray-400 uppercase block"
+                  >Título</span
+                >
+                <p class="font-semibold text-slate-900">{{ titulo() }}</p>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <span
+                    class="text-[11px] font-semibold text-gray-400 uppercase block"
+                    >Categoria</span
+                  >
+                  <p class="font-medium text-slate-800">
+                    {{ categoriaSelecionada()?.name }}
+                  </p>
                 </div>
-              } @else {
-                <p class="text-xs text-gray-500">
-                  Nenhuma foto anexada (opcional).
+                <div>
+                  <span
+                    class="text-[11px] font-semibold text-gray-400 uppercase block"
+                    >Localização atual</span
+                  >
+                  <p class="font-medium text-slate-800">
+                    @if (manualCoordinates(); as manual) {
+                      Lat {{ manual.latitude.toFixed(5) }}, Lng
+                      {{ manual.longitude.toFixed(5) }}
+                    } @else {
+                      {{ location().coordsText }}
+                    }
+                  </p>
+                </div>
+              </div>
+
+              <div>
+                <span
+                  class="text-[11px] font-semibold text-gray-400 uppercase block"
+                  >Descrição</span
+                >
+                <p
+                  class="text-gray-700 text-xs leading-relaxed whitespace-pre-line"
+                >
+                  {{ descricao() }}
                 </p>
-              }
+              </div>
+
+              <div>
+                <span
+                  class="text-[11px] font-semibold text-gray-400 uppercase block mb-1"
+                  >Foto</span
+                >
+                @if (photo(); as currentPhoto) {
+                  <div class="flex items-center gap-3">
+                    <img
+                      [src]="currentPhoto.previewUrl"
+                      [alt]="currentPhoto.fileName"
+                      class="w-14 h-14 rounded-lg object-cover border border-gray-200 shrink-0"
+                    />
+                    <span class="text-xs font-medium text-slate-800 truncate">
+                      {{ currentPhoto.fileName }}
+                    </span>
+                  </div>
+                } @else {
+                  <p class="text-xs text-gray-500">
+                    Nenhuma foto anexada (opcional).
+                  </p>
+                }
+              </div>
             </div>
           </div>
 
-          <div class="flex items-center justify-end gap-3 pt-1">
+          <div
+            class="flex shrink-0 flex-wrap gap-2 border-t border-gray-200 bg-white p-4 sm:justify-end sm:px-6"
+          >
+            @if (registrationError(); as errorMessage) {
+              <p
+                role="alert"
+                class="w-full rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700"
+              >
+                {{ errorMessage }}
+              </p>
+            }
             <button
               type="button"
+              autofocus
+              [disabled]="registrationPending()"
               (click)="closeConfirmModal()"
-              class="bg-white hover:bg-gray-50 border border-gray-200 text-slate-700 font-medium px-4 py-2.5 rounded-lg text-sm transition cursor-pointer"
+              class="bg-white hover:bg-gray-50 border border-gray-200 text-slate-700 font-medium min-h-11 px-4 py-2.5 rounded-lg text-sm transition cursor-pointer grow sm:grow-0 disabled:opacity-50"
             >
               Revisar novamente
             </button>
@@ -574,7 +618,7 @@ const LOADING_LOCATION: CurrentLocationInfo = Object.freeze({
               type="button"
               (click)="confirmRegistration()"
               [disabled]="registrationPending()"
-              class="bg-emerald-800 hover:bg-emerald-900 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold px-5 py-2.5 rounded-lg text-sm transition cursor-pointer"
+              class="bg-emerald-800 hover:bg-emerald-900 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold min-h-11 px-5 py-2.5 rounded-lg text-sm transition cursor-pointer grow sm:grow-0"
             >
               {{
                 registrationPending() ? 'Registrando...' : 'Confirmar registro'
@@ -582,7 +626,7 @@ const LOADING_LOCATION: CurrentLocationInfo = Object.freeze({
             </button>
           </div>
         </div>
-      </div>
+      </dialog>
     }
   `,
 })
@@ -605,6 +649,8 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
   descricao = signal('');
   photo = signal<OccurrencePhotoPreview | null>(null);
   showConfirmModal = signal(false);
+  private readonly confirmDialog =
+    viewChild<ElementRef<HTMLDialogElement>>('confirmDialog');
   registroConfirmado = signal<CreatedOccurrence | null>(null);
   registrationPending = signal(false);
   manualPickerOpen = signal(false);
@@ -633,6 +679,13 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
 
   private locationRequestId = 0;
   private isDestroyed = false;
+
+  constructor() {
+    afterRenderEffect(() => {
+      const dialog = this.confirmDialog()?.nativeElement;
+      if (dialog && !dialog.open) dialog.showModal();
+    });
+  }
 
   ngOnInit() {
     void this.capturarLocalizacao();
@@ -716,14 +769,17 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
             this.carregarCategorias();
           }
         },
-        error: error => {
-          if (isCurrent()) {
-            this.regionCheck.set({
-              status: 'blocked',
-              neighborhood: null,
-              message: apiErrorMessage(error, REGION_CHECK_UNAVAILABLE_MESSAGE),
-            });
+        error: (error: unknown) => {
+          if (!isCurrent()) return;
+          if (error instanceof HttpErrorResponse && error.status === 401) {
+            this.regionCheck.set({status: 'login-required'});
+            return;
           }
+          this.regionCheck.set({
+            status: 'blocked',
+            neighborhood: null,
+            message: apiErrorMessage(error, REGION_CHECK_UNAVAILABLE_MESSAGE),
+          });
         },
       });
   }
@@ -850,6 +906,12 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
     const body: unknown =
       error instanceof HttpErrorResponse ? error.error : null;
 
+    if (status === 401) {
+      this.resetCategorias();
+      this.regionCheck.set({status: 'login-required'});
+      return;
+    }
+
     if (status === 400 || status === 404) {
       this.registrationError.set(
         readMessage(body) ?? CATEGORY_UNAVAILABLE_MESSAGE,
@@ -872,7 +934,10 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
   }
 
   closeConfirmModal() {
-    if (!this.registrationPending()) this.showConfirmModal.set(false);
+    if (this.registrationPending()) return;
+
+    this.confirmDialog()?.nativeElement.close();
+    this.showConfirmModal.set(false);
   }
 
   confirmRegistration() {
@@ -917,6 +982,12 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
           );
         },
       });
+  }
+
+  goToLogin(): void {
+    void this.router.navigate(['/login'], {
+      queryParams: {continuar: 'registro'},
+    });
   }
 
   goToMap() {

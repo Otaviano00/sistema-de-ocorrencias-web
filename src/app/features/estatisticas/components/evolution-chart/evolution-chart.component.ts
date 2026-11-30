@@ -7,14 +7,18 @@ import {OccurrenceStatistics} from '../../../../core/services/estatisticas-api.s
   imports: [CommonModule],
   template: `
     <div
-      class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm flex flex-col justify-between h-full"
+      class="bg-white p-4 sm:p-6 rounded-xl border border-gray-200 shadow-sm flex flex-col justify-between h-full"
     >
       <div>
-        <div class="flex justify-between items-center mb-1">
+        <div
+          class="mb-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-2"
+        >
           <h2 class="text-lg font-bold text-slate-900">
             Evolução dos registros
           </h2>
-          <div class="flex items-center gap-4 text-xs font-medium">
+          <div
+            class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-medium"
+          >
             <span class="flex items-center gap-1.5 text-amber-700"
               ><span
                 class="w-2.5 h-2.5 rounded bg-amber-600 inline-block"
@@ -35,11 +39,14 @@ import {OccurrenceStatistics} from '../../../../core/services/estatisticas-api.s
 
         @if (chartData().length) {
           <div
-            class="h-56 flex items-end justify-between gap-4 border-b border-gray-200 pb-2 px-2 relative overflow-x-auto"
+            role="region"
+            aria-label="Gráfico de evolução por mês"
+            tabindex="0"
+            class="flex h-56 items-end gap-2 overflow-x-auto rounded border-b border-gray-200 px-1 pb-2 focus-visible:outline-emerald-700 sm:gap-4 sm:px-2"
           >
             @for (column of chartData(); track column.period) {
               <div
-                class="flex-1 flex flex-col items-center h-full justify-end gap-1 group min-w-8"
+                class="flex-1 flex flex-col items-center h-full justify-end gap-1 min-w-14"
               >
                 <span class="text-[11px] font-bold text-slate-700">{{
                   column.total
@@ -59,7 +66,7 @@ import {OccurrenceStatistics} from '../../../../core/services/estatisticas-api.s
                     [style.height.px]="column.concludedHeight"
                   ></div>
                 </div>
-                <span class="text-[11px] text-gray-400 mt-2 whitespace-nowrap">
+                <span class="text-[11px] text-gray-600 mt-2 whitespace-nowrap">
                   {{ periodLabel(column.period) }}
                 </span>
               </div>

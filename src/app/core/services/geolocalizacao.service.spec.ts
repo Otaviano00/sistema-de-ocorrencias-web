@@ -80,6 +80,51 @@ describe('GeolocalizacaoService', () => {
     });
   });
 
+  it.each([2, 3])(
+    'tenta a captura sem alta precisão após o erro %i',
+    async code => {
+      const getCurrentPosition = vi.fn(
+        (
+          success: PositionCallback,
+          error: PositionErrorCallback,
+          options?: PositionOptions,
+        ) => {
+          if (options?.enableHighAccuracy) {
+            error({code} as GeolocationPositionError);
+          } else {
+            success(position(-15.7939, -47.8828, 40));
+          }
+        },
+      );
+      stubGeolocation(getCurrentPosition);
+
+      await expect(service.obterLocalizacaoAtual()).resolves.toEqual({
+        ok: true,
+        coordinates: {latitude: -15.7939, longitude: -47.8828, accuracy: 40},
+      });
+      expect(getCurrentPosition).toHaveBeenNthCalledWith(
+        2,
+        expect.any(Function),
+        expect.any(Function),
+        {enableHighAccuracy: false, timeout: 5000, maximumAge: 0},
+      );
+    },
+  );
+
+  it('não repete a solicitação quando a permissão é negada', async () => {
+    const getCurrentPosition = vi.fn(
+      (_success: PositionCallback, error: PositionErrorCallback) =>
+        error({code: 1} as GeolocationPositionError),
+    );
+    stubGeolocation(getCurrentPosition);
+
+    await expect(service.obterLocalizacaoAtual()).resolves.toEqual({
+      ok: false,
+      code: 'PERMISSION_DENIED',
+    });
+    expect(getCurrentPosition).toHaveBeenCalledTimes(1);
+  });
+
   it('informa navegador sem suporte quando não há geolocalização', async () => {
     Object.defineProperty(navigator, 'geolocation', {
       value: undefined,
@@ -97,21 +142,22 @@ describe('GeolocalizacaoService', () => {
     stubGeolocation(() => {});
 
     const outcome = service.obterLocalizacaoAtual();
-    vi.advanceTimersByTime(9000);
+    await vi.advanceTimersByTimeAsync(15000);
 
     await expect(outcome).resolves.toEqual({ok: false, code: 'TIMEOUT'});
   });
 
   it('ignora resposta tardia do navegador após o TIMEOUT defensivo', async () => {
     vi.useFakeTimers();
-    let lateSuccess!: PositionCallback;
+    const callbacks: PositionCallback[] = [];
     stubGeolocation(success => {
-      lateSuccess = success;
+      callbacks.push(success);
     });
 
     const outcome = service.obterLocalizacaoAtual();
-    vi.advanceTimersByTime(9000);
-    lateSuccess(position(0, 0));
+    await vi.advanceTimersByTimeAsync(9000);
+    callbacks[0](position(0, 0));
+    await vi.advanceTimersByTimeAsync(6000);
 
     await expect(outcome).resolves.toEqual({ok: false, code: 'TIMEOUT'});
   });

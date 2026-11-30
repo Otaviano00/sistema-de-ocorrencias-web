@@ -11,7 +11,7 @@ import {
   template: `
     @let occurrence = ocorrencia();
     <div
-      class="flex h-full flex-col justify-between overflow-y-auto rounded-xl border border-gray-200 bg-white p-5 shadow-sm"
+      class="flex flex-col justify-between bg-white p-4 lg:h-full lg:overflow-y-auto lg:rounded-xl lg:border lg:border-gray-200 lg:p-5 lg:shadow-sm"
     >
       <div>
         <div class="mb-6 flex flex-wrap items-center justify-between gap-2">
@@ -73,7 +73,7 @@ import {
             following() || followed() || occurrence.status !== 'PENDING'
           "
           (click)="follow()"
-          class="mb-2 w-full rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-emerald-800 disabled:opacity-50"
+          class="mb-2 min-h-11 w-full rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-emerald-800 disabled:opacity-50"
         >
           {{
             followed()

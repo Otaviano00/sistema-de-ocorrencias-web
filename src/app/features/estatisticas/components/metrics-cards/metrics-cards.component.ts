@@ -6,9 +6,9 @@ import {OccurrenceStatistics} from '../../../../core/services/estatisticas-api.s
   selector: 'app-metrics-cards',
   imports: [CommonModule],
   template: `
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-6 mb-6">
       <div
-        class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm flex flex-col justify-between"
+        class="bg-white p-4 sm:p-6 rounded-xl border border-gray-200 shadow-sm flex flex-col justify-between"
       >
         <div class="flex justify-between items-start mb-4">
           <span class="text-xs font-bold text-gray-500 uppercase tracking-wider"
@@ -25,7 +25,7 @@ import {OccurrenceStatistics} from '../../../../core/services/estatisticas-api.s
       </div>
 
       <div
-        class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm flex flex-col justify-between"
+        class="bg-white p-4 sm:p-6 rounded-xl border border-gray-200 shadow-sm flex flex-col justify-between"
       >
         <div class="flex justify-between items-start mb-4">
           <span class="text-xs font-bold text-gray-500 uppercase tracking-wider"
@@ -42,7 +42,7 @@ import {OccurrenceStatistics} from '../../../../core/services/estatisticas-api.s
       </div>
 
       <div
-        class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm flex flex-col justify-between"
+        class="bg-white p-4 sm:p-6 rounded-xl border border-gray-200 shadow-sm flex flex-col justify-between"
       >
         <div class="flex justify-between items-start mb-4">
           <span class="text-xs font-bold text-gray-500 uppercase tracking-wider"
