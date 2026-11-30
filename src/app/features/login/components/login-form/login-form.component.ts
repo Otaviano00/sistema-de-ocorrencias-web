@@ -22,20 +22,26 @@ export interface LoginCredentials {
         Entre para registrar ocorrências e acompanhar melhorias na sua cidade.
       </p>
 
-      <form (submit)="onSubmit($event)" class="space-y-5">
+      <form
+        (submit)="onSubmit($event, email.value, password.value)"
+        class="space-y-5"
+      >
         <!-- E-mail -->
         <div class="flex flex-col gap-1.5">
           <label for="login-email" class="text-xs font-bold text-slate-800">
             E-mail
           </label>
           <input
+            #email
             id="login-email"
+            name="email"
             type="email"
+            autocomplete="username"
+            autocapitalize="none"
+            spellcheck="false"
             placeholder="seuemail@exemplo.com"
-            [value]="email()"
-            (input)="email.set(readInputValue($event))"
             required
-            class="bg-white border border-gray-200 rounded-lg px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:border-emerald-700 transition"
+            class="bg-white border border-gray-200 rounded-lg px-3.5 py-2.5 text-base text-slate-900 lg:text-sm placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:border-emerald-700 transition"
           />
         </div>
 
@@ -46,13 +52,14 @@ export interface LoginCredentials {
           </label>
           <div class="relative flex items-center">
             <input
+              #password
               id="login-password"
+              name="password"
+              autocomplete="current-password"
               [type]="showPassword() ? 'text' : 'password'"
               placeholder="Digite sua senha"
-              [value]="password()"
-              (input)="password.set(readInputValue($event))"
               required
-              class="w-full bg-white border border-gray-200 rounded-lg pl-3.5 pr-10 py-2.5 text-sm text-slate-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:border-emerald-700 transition"
+              class="w-full bg-white border border-gray-200 rounded-lg pl-3.5 pr-10 py-2.5 text-base text-slate-900 lg:text-sm placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:border-emerald-700 transition"
             />
             <button
               type="button"
@@ -131,8 +138,6 @@ export interface LoginCredentials {
 })
 export class LoginFormComponent {
   submitting = input(false);
-  email = signal('');
-  password = signal('');
   rememberMe = signal(false);
   showPassword = signal(false);
 
@@ -144,17 +149,13 @@ export class LoginFormComponent {
     this.showPassword.update(current => !current);
   }
 
-  onSubmit(event: Event) {
+  onSubmit(event: Event, email: string, password: string): void {
     event.preventDefault();
     this.loginSubmit.emit({
-      email: this.email(),
-      password: this.password(),
+      email: email.trim(),
+      password,
       rememberMe: this.rememberMe(),
     });
-  }
-
-  protected readInputValue(event: Event): string {
-    return (event.target as HTMLInputElement).value;
   }
 
   protected readCheckedValue(event: Event): boolean {

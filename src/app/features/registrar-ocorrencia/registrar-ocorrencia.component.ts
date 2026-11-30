@@ -40,6 +40,7 @@ import {AppHeaderComponent} from '../../shared/components/app-header/app-header.
 export type RegionCheckState =
   | {status: 'idle'}
   | {status: 'checking'}
+  | {status: 'login-required'}
   | {status: 'allowed'; neighborhood: string | null; regionName: string}
   | {status: 'blocked'; neighborhood: string | null; message: string};
 
@@ -251,6 +252,12 @@ const LOADING_LOCATION: CurrentLocationInfo = Object.freeze({
                           Região atendida: {{ check.regionName }}
                         </p>
                       }
+                      @case ('login-required') {
+                        <p class="font-semibold text-slate-700">
+                          Entre na sua conta do Zelar para verificar a região e
+                          registrar a ocorrência.
+                        </p>
+                      }
                       @case ('blocked') {
                         @if (check.neighborhood) {
                           <p class="font-bold text-slate-900">
@@ -262,7 +269,15 @@ const LOADING_LOCATION: CurrentLocationInfo = Object.freeze({
                     }
                   </div>
 
-                  @if (check.status === 'blocked') {
+                  @if (check.status === 'login-required') {
+                    <button
+                      type="button"
+                      (click)="goToLogin()"
+                      class="min-h-11 shrink-0 rounded-lg bg-emerald-700 px-3 text-sm font-semibold text-white hover:bg-emerald-800"
+                    >
+                      Entrar para continuar
+                    </button>
+                  } @else if (check.status === 'blocked') {
                     <button
                       type="button"
                       (click)="capturarLocalizacao()"
@@ -754,14 +769,17 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
             this.carregarCategorias();
           }
         },
-        error: error => {
-          if (isCurrent()) {
-            this.regionCheck.set({
-              status: 'blocked',
-              neighborhood: null,
-              message: apiErrorMessage(error, REGION_CHECK_UNAVAILABLE_MESSAGE),
-            });
+        error: (error: unknown) => {
+          if (!isCurrent()) return;
+          if (error instanceof HttpErrorResponse && error.status === 401) {
+            this.regionCheck.set({status: 'login-required'});
+            return;
           }
+          this.regionCheck.set({
+            status: 'blocked',
+            neighborhood: null,
+            message: apiErrorMessage(error, REGION_CHECK_UNAVAILABLE_MESSAGE),
+          });
         },
       });
   }
@@ -888,6 +906,12 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
     const body: unknown =
       error instanceof HttpErrorResponse ? error.error : null;
 
+    if (status === 401) {
+      this.resetCategorias();
+      this.regionCheck.set({status: 'login-required'});
+      return;
+    }
+
     if (status === 400 || status === 404) {
       this.registrationError.set(
         readMessage(body) ?? CATEGORY_UNAVAILABLE_MESSAGE,
@@ -958,6 +982,12 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
           );
         },
       });
+  }
+
+  goToLogin(): void {
+    void this.router.navigate(['/login'], {
+      queryParams: {continuar: 'registro'},
+    });
   }
 
   goToMap() {

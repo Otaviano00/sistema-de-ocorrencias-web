@@ -18,7 +18,8 @@ export type GeolocationOutcome =
   | {ok: false; code: GeolocationErrorCode};
 
 const GEOLOCATION_TIMEOUT_MS = 8000;
-const DEFENSIVE_TIMEOUT_MS = GEOLOCATION_TIMEOUT_MS + 1000;
+const FALLBACK_TIMEOUT_MS = 5000;
+const DEFENSIVE_TIMEOUT_BUFFER_MS = 1000;
 
 const GEOLOCATION_OPTIONS: PositionOptions = {
   enableHighAccuracy: true,
@@ -34,11 +35,31 @@ const POSITION_ERROR_CODES = {
 
 @Injectable({providedIn: 'root'})
 export class GeolocalizacaoService {
-  obterLocalizacaoAtual(): Promise<GeolocationOutcome> {
-    if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      return Promise.resolve({ok: false, code: 'UNSUPPORTED'});
+  async obterLocalizacaoAtual(): Promise<GeolocationOutcome> {
+    const geolocation =
+      typeof navigator === 'undefined' ? undefined : navigator.geolocation;
+    if (!geolocation) return {ok: false, code: 'UNSUPPORTED'};
+
+    const outcome = await this.capture(geolocation, GEOLOCATION_OPTIONS);
+    if (
+      outcome.ok ||
+      (outcome.code !== 'POSITION_UNAVAILABLE' && outcome.code !== 'TIMEOUT')
+    ) {
+      return outcome;
     }
 
+    return this.capture(geolocation, {
+      enableHighAccuracy: false,
+      timeout: FALLBACK_TIMEOUT_MS,
+      maximumAge: 0,
+    });
+  }
+
+  private capture(
+    geolocation: Geolocation,
+    options: PositionOptions,
+  ): Promise<GeolocationOutcome> {
+    const timeout = options.timeout ?? GEOLOCATION_TIMEOUT_MS;
     return new Promise(resolve => {
       const state: {
         settled: boolean;
@@ -56,14 +77,14 @@ export class GeolocalizacaoService {
 
       state.timer = setTimeout(
         () => finish({ok: false, code: 'TIMEOUT'}),
-        DEFENSIVE_TIMEOUT_MS,
+        timeout + DEFENSIVE_TIMEOUT_BUFFER_MS,
       );
 
       try {
-        navigator.geolocation.getCurrentPosition(
+        geolocation.getCurrentPosition(
           position => finish(this.toOutcome(position)),
           error => finish({ok: false, code: this.mapError(error)}),
-          GEOLOCATION_OPTIONS,
+          options,
         );
       } catch {
         finish({ok: false, code: 'POSITION_UNAVAILABLE'});

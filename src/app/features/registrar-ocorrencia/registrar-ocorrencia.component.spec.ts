@@ -533,6 +533,20 @@ describe('RegistrarOcorrenciaPageComponent', () => {
       expect(router.navigate).not.toHaveBeenCalled();
     });
 
+    it('oferece login quando a API exige uma sessão para verificar a região', async () => {
+      regioes.verifyCoordinates.mockReturnValue(
+        throwError(() => new HttpErrorResponse({status: 401})),
+      );
+      await render();
+
+      expect(component.regionCheck().status).toBe('login-required');
+      expect(submitButton().disabled).toBe(true);
+      findButton('Entrar para continuar')?.click();
+      expect(router.navigate).toHaveBeenCalledWith(['/login'], {
+        queryParams: {continuar: 'registro'},
+      });
+    });
+
     it('bloqueia a confirmação quando a verificação está indisponível', async () => {
       regioes.verifyCoordinates.mockReturnValue(
         throwError(() => new Error('503')),

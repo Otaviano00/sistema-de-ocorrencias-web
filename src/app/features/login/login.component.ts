@@ -1,6 +1,7 @@
+import {HttpErrorResponse} from '@angular/common/http';
 import {apiErrorMessage} from '../../core/http/api-error';
 import {Component, inject, signal} from '@angular/core';
-import {Router} from '@angular/router';
+import {ActivatedRoute, Router} from '@angular/router';
 import {AuthApiService} from '../../core/services/auth-api.service';
 import {SessionService} from '../../core/services/session.service';
 import {BrandPanelComponent} from '../../shared/components/brand-panel/brand-panel.component';
@@ -52,6 +53,7 @@ import {
 })
 export class LoginPageComponent {
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly auth = inject(AuthApiService);
   private readonly session = inject(SessionService);
   readonly submitting = signal(false);
@@ -71,7 +73,11 @@ export class LoginPageComponent {
             credentials.rememberMe,
           );
           this.submitting.set(false);
-          void this.router.navigate(['/mapa']);
+          const destination =
+            this.route.snapshot.queryParamMap.get('continuar') === 'registro'
+              ? '/registrar-ocorrencia'
+              : '/mapa';
+          void this.router.navigate([destination]);
         },
         error: error => {
           this.submitting.set(false);
@@ -88,6 +94,14 @@ export class LoginPageComponent {
   }
 
   private message(error: unknown): string {
+    if (error instanceof HttpErrorResponse) {
+      if (error.status === 0) {
+        return 'Não foi possível conectar ao Zelar. Verifique sua conexão e tente novamente.';
+      }
+      if (error.status === 401) {
+        return 'E-mail ou senha do Zelar incorretos. Use a mesma conta de app.otav.com.br.';
+      }
+    }
     return apiErrorMessage(error, 'Não foi possível entrar. Tente novamente.');
   }
 }
