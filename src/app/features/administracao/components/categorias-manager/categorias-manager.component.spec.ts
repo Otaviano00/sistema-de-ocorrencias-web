@@ -11,6 +11,7 @@ describe('CategoriasManagerComponent', () => {
     list: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
+    setActive: vi.fn(),
   };
 
   beforeEach(async () => {
@@ -31,6 +32,18 @@ describe('CategoriasManagerComponent', () => {
     expect(component.categorias()).toEqual([
       {id: 1, name: 'Iluminação', isActive: true},
     ]);
+  });
+
+  it('toggles category availability from the status label', () => {
+    api.setActive.mockReturnValue(
+      of({id: 1, name: 'Iluminação', isActive: false}),
+    );
+    fixture.detectChanges();
+
+    component.toggleActive(component.categorias()[0]);
+
+    expect(api.setActive).toHaveBeenCalledExactlyOnceWith(1, false);
+    expect(component.categorias()[0].isActive).toBe(false);
   });
 
   it('does not submit an empty or overlong name', () => {

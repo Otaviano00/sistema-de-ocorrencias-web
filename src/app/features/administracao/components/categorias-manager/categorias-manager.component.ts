@@ -45,17 +45,19 @@ import {
                       {{ cat.name }}
                     </td>
                     <td class="py-3.5 text-center">
-                      @if (cat.isActive) {
-                        <span
-                          class="inline-block text-xs font-medium bg-emerald-50 text-emerald-700 px-2.5 py-0.5 rounded"
-                          >Ativa</span
-                        >
-                      } @else {
-                        <span
-                          class="inline-block text-xs font-medium bg-amber-50 text-amber-700 px-2.5 py-0.5 rounded"
-                          >Inativa</span
-                        >
-                      }
+                      <button
+                        type="button"
+                        (click)="toggleActive(cat)"
+                        [disabled]="saving()"
+                        [attr.aria-label]="categoryActionLabel(cat)"
+                        class="inline-block text-xs font-medium px-2.5 py-1 rounded disabled:opacity-50"
+                        [class.bg-emerald-50]="cat.isActive"
+                        [class.text-emerald-700]="cat.isActive"
+                        [class.bg-amber-50]="!cat.isActive"
+                        [class.text-amber-700]="!cat.isActive"
+                      >
+                        {{ cat.isActive ? 'Ativa' : 'Inativa' }}
+                      </button>
                     </td>
                     <td class="py-3.5 text-right text-xs font-medium">
                       <button
@@ -188,6 +190,28 @@ export class CategoriasManagerComponent implements OnInit {
   cancelEdit(): void {
     this.editingId.set(null);
     this.form.reset({name: ''});
+  }
+
+  categoryActionLabel(category: Category): string {
+    return `${category.isActive ? 'Desativar' : 'Ativar'} ${category.name}`;
+  }
+
+  toggleActive(category: Category): void {
+    if (this.saving()) return;
+    this.saving.set(true);
+    this.errorMessage.set('');
+    this.api.setActive(category.id, !category.isActive).subscribe({
+      next: updated => {
+        this.categorias.update(categories =>
+          categories.map(item => (item.id === updated.id ? updated : item)),
+        );
+        this.saving.set(false);
+      },
+      error: (error: unknown) => {
+        this.saving.set(false);
+        this.errorMessage.set(this.readApiError(error));
+      },
+    });
   }
 
   save(): void {

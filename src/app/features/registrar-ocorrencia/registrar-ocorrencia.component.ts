@@ -28,7 +28,9 @@ import {
   OcorrenciasApiService,
 } from '../../core/services/ocorrencias-api.service';
 import {RegistroOcorrenciaApiService} from '../../core/services/registro-ocorrencia-api.service';
+import {Coordinates} from '../../core/services/location-policy.service';
 import {SidebarComponent} from '../../shared/components/sidebar/sidebar.component';
+import {ManualLocationPickerComponent} from './manual-location-picker.component';
 import {AccountMenuComponent} from '../../shared/components/account-menu/account-menu.component';
 
 export type RegionCheckState =
@@ -82,7 +84,11 @@ const LOADING_LOCATION: CurrentLocationInfo = Object.freeze({
 
 @Component({
   selector: 'app-registrar-ocorrencia-page',
-  imports: [SidebarComponent, AccountMenuComponent],
+  imports: [
+    SidebarComponent,
+    AccountMenuComponent,
+    ManualLocationPickerComponent,
+  ],
   template: `
     <div class="flex h-screen bg-gray-50 text-slate-800 overflow-hidden">
       <app-sidebar activeItem="registrar" />
@@ -156,7 +162,12 @@ const LOADING_LOCATION: CurrentLocationInfo = Object.freeze({
                     </p>
                   } @else {
                     <p class="text-[11px] text-emerald-800 mt-0.5">
-                      {{ location().coordsText }}
+                      @if (manualCoordinates(); as manual) {
+                        Ajuste manual: Lat {{ manual.latitude.toFixed(5) }}, Lng
+                        {{ manual.longitude.toFixed(5) }} (até 10 m da origem)
+                      } @else {
+                        {{ location().coordsText }}
+                      }
                     </p>
                   }
                 </div>
@@ -171,15 +182,52 @@ const LOADING_LOCATION: CurrentLocationInfo = Object.freeze({
                   Tentar novamente
                 </button>
               } @else if (location().status === 'located') {
-                <button
-                  type="button"
-                  (click)="capturarLocalizacao()"
-                  class="text-xs font-semibold text-emerald-800 hover:text-emerald-950 underline-offset-2 hover:underline cursor-pointer shrink-0"
-                >
-                  Atualizar localização
-                </button>
+                <div class="flex items-center gap-3">
+                  <button
+                    type="button"
+                    (click)="openManualPicker()"
+                    class="text-xs font-semibold text-emerald-800 hover:text-emerald-950 underline-offset-2 hover:underline cursor-pointer shrink-0"
+                  >
+                    Escolher no mapa
+                  </button>
+                  <button
+                    type="button"
+                    (click)="capturarLocalizacao()"
+                    class="text-xs font-semibold text-emerald-800 hover:text-emerald-950 underline-offset-2 hover:underline cursor-pointer shrink-0"
+                  >
+                    Atualizar localização
+                  </button>
+                </div>
               }
             </div>
+
+            @if (manualPickerOpen() && location().coordinates; as origin) {
+              <div class="mb-6 rounded-2xl border border-gray-200 bg-white p-4">
+                <div class="mb-3 flex items-center justify-between gap-3">
+                  <h2 class="text-sm font-bold text-slate-900">
+                    Ajustar localização manualmente
+                  </h2>
+                  <button
+                    type="button"
+                    (click)="closeManualPicker()"
+                    class="text-xs font-semibold text-slate-600"
+                  >
+                    Fechar
+                  </button>
+                </div>
+                <app-manual-location-picker
+                  [origin]="origin"
+                  [selected]="manualCoordinates() ?? undefined"
+                  (locationSelected)="selectManualLocation($event)"
+                  (selectionRejected)="manualSelectionError.set(true)"
+                />
+                @if (manualSelectionError()) {
+                  <p role="alert" class="mt-2 text-xs text-rose-700">
+                    Escolha um ponto dentro de 10 metros da localização atual.
+                  </p>
+                }
+              </div>
+            }
 
             <!-- Verificação da Região -->
             @if (regionCheck(); as check) {
@@ -479,7 +527,12 @@ const LOADING_LOCATION: CurrentLocationInfo = Object.freeze({
                   >Localização atual</span
                 >
                 <p class="font-medium text-slate-800">
-                  {{ location().coordsText }}
+                  @if (manualCoordinates(); as manual) {
+                    Lat {{ manual.latitude.toFixed(5) }}, Lng
+                    {{ manual.longitude.toFixed(5) }}
+                  } @else {
+                    {{ location().coordsText }}
+                  }
                 </p>
               </div>
             </div>
@@ -566,6 +619,9 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
   showConfirmModal = signal(false);
   registroConfirmado = signal<CreatedOccurrence | null>(null);
   registrationPending = signal(false);
+  manualPickerOpen = signal(false);
+  manualCoordinates = signal<Coordinates | null>(null);
+  manualSelectionError = signal(false);
 
   location = signal<CurrentLocationInfo>(LOADING_LOCATION);
   localizacaoCapturada = computed(() => this.location().status === 'located');
@@ -606,6 +662,9 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
   async capturarLocalizacao(): Promise<void> {
     const requestId = ++this.locationRequestId;
     this.location.set(LOADING_LOCATION);
+    this.manualCoordinates.set(null);
+    this.manualPickerOpen.set(false);
+    this.manualSelectionError.set(false);
     this.regionSubscription?.unsubscribe();
     this.regionCheck.set({status: 'idle'});
     this.resetCategorias();
@@ -707,6 +766,24 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
       });
   }
 
+  openManualPicker(): void {
+    if (!this.location().coordinates) return;
+    this.manualPickerOpen.set(true);
+    this.manualSelectionError.set(false);
+  }
+
+  closeManualPicker(): void {
+    this.manualPickerOpen.set(false);
+  }
+
+  selectManualLocation(coordinates: Coordinates): void {
+    this.manualCoordinates.set(coordinates);
+    this.manualSelectionError.set(false);
+    this.manualPickerOpen.set(false);
+    this.resetCategorias();
+    this.verificarRegiao(++this.locationRequestId, coordinates);
+  }
+
   selecionarCategoria(value: string): void {
     const id = Number(value);
     const exists = this.categorias().some(item => item.id === id);
@@ -744,7 +821,7 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
 
   openConfirmModal(event: Event) {
     event.preventDefault();
-    const coordinates = this.location().coordinates;
+    const coordinates = this.manualCoordinates() ?? this.location().coordinates;
     if (!this.registroLiberado() || this.preflightPending() || !coordinates) {
       return;
     }
@@ -808,7 +885,7 @@ export class RegistrarOcorrenciaPageComponent implements OnInit, OnDestroy {
   }
 
   confirmRegistration() {
-    const coordinates = this.location().coordinates;
+    const coordinates = this.manualCoordinates() ?? this.location().coordinates;
     const categoryId = this.categoriaId();
     if (
       !coordinates ||

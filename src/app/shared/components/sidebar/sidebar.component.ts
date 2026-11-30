@@ -1,4 +1,5 @@
-import {Component, input, signal} from '@angular/core';
+import {Component, computed, inject, input, signal} from '@angular/core';
+import {SessionService} from '../../../core/services/session.service';
 import {RouterLink, RouterLinkActive} from '@angular/router';
 
 export type NavItemId =
@@ -64,27 +65,29 @@ interface NavItem {
           </nav>
         </div>
 
-        <div>
-          <p
-            class="text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-2 px-2"
-          >
-            Gestão
-          </p>
-          <nav aria-label="Menu de gestão" class="space-y-1">
-            @for (item of gestaoItems(); track item.id) {
-              <a
-                [routerLink]="item.route"
-                routerLinkActive="bg-emerald-50 text-emerald-800 font-semibold"
-                [routerLinkActiveOptions]="{exact: false}"
-                [attr.aria-current]="activeItem() === item.id ? 'page' : null"
-                class="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition text-left cursor-pointer text-gray-600 hover:bg-gray-100"
-              >
-                <span aria-hidden="true">{{ item.icon }}</span>
-                <span>{{ item.label }}</span>
-              </a>
-            }
-          </nav>
-        </div>
+        @if (gestaoItems().length) {
+          <div>
+            <p
+              class="text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-2 px-2"
+            >
+              Gestão
+            </p>
+            <nav aria-label="Menu de gestão" class="space-y-1">
+              @for (item of gestaoItems(); track item.id) {
+                <a
+                  [routerLink]="item.route"
+                  routerLinkActive="bg-emerald-50 text-emerald-800 font-semibold"
+                  [routerLinkActiveOptions]="{exact: false}"
+                  [attr.aria-current]="activeItem() === item.id ? 'page' : null"
+                  class="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition text-left cursor-pointer text-gray-600 hover:bg-gray-100"
+                >
+                  <span aria-hidden="true">{{ item.icon }}</span>
+                  <span>{{ item.label }}</span>
+                </a>
+              }
+            </nav>
+          </div>
+        }
       </div>
 
       <div class="bg-emerald-50/70 p-4 rounded-xl border border-emerald-100">
@@ -99,6 +102,7 @@ interface NavItem {
   `,
 })
 export class SidebarComponent {
+  private readonly session = inject(SessionService);
   activeItem = input<NavItemId>('mapa');
 
   principalItems = signal<NavItem[]>([
@@ -123,13 +127,24 @@ export class SidebarComponent {
     },
   ]);
 
-  gestaoItems = signal<NavItem[]>([
-    {id: 'moderacao', label: 'Moderação', icon: '🛡️', route: '/moderacao'},
-    {
-      id: 'administracao',
-      label: 'Administração',
-      icon: '⚙️',
-      route: '/administracao',
-    },
-  ]);
+  gestaoItems = computed<NavItem[]>(() => {
+    const role = this.session.role();
+    if (role === 'CITIZEN' || role === null) return [];
+    const moderation = {
+      id: 'moderacao' as const,
+      label: 'Moderação',
+      icon: '🛡️',
+      route: '/moderacao',
+    };
+    if (role === 'MODERATOR') return [moderation];
+    return [
+      moderation,
+      {
+        id: 'administracao',
+        label: 'Administração',
+        icon: '⚙️',
+        route: '/administracao',
+      },
+    ];
+  });
 }
