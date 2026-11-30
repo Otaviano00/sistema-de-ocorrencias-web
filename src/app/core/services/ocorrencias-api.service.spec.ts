@@ -92,4 +92,39 @@ describe('OcorrenciasApiService', () => {
     expect(request.request.headers.has('Idempotency-Key')).toBe(false);
     request.flush({id: 9, status: 'PENDING'});
   });
+
+  it('creates an occurrence with its photo as multipart form data', () => {
+    const image = new File(['png'], 'buraco.png', {type: 'image/png'});
+
+    service
+      .create({
+        title: 'Buraco na via',
+        description: 'Próximo ao semáforo.',
+        latitude: -15.763,
+        longitude: -47.878,
+        categoryId: 2,
+        image,
+      })
+      .subscribe();
+
+    const request = http.expectOne('http://api.test/occurrences');
+    expect(request.request.method).toBe('POST');
+    const body = request.request.body as FormData;
+    expect(body).toBeInstanceOf(FormData);
+    expect(body.get('title')).toBe('Buraco na via');
+    expect(body.get('description')).toBe('Próximo ao semáforo.');
+    expect(body.get('latitude')).toBe('-15.763');
+    expect(body.get('longitude')).toBe('-47.878');
+    expect(body.get('categoryId')).toBe('2');
+    const sent = body.get('image') as File;
+    expect(sent).toBeInstanceOf(File);
+    expect(sent.name).toBe('buraco.png');
+    expect(sent.type).toBe('image/png');
+    request.flush({id: 9, status: 'PENDING'});
+  });
+
+  it('builds the public photo URL of an occurrence without requesting it', () => {
+    expect(service.coverUrl(9)).toBe('http://api.test/occurrences/9/cover');
+    http.expectNone(() => true);
+  });
 });

@@ -53,17 +53,42 @@ import {RegionDistributionComponent} from './components/region-distribution/regi
           class="mx-auto flex w-full max-w-7xl flex-1 flex-col p-3 sm:p-6 lg:p-8"
         >
           <!-- Título da Seção -->
-          <div class="mb-6">
-            <span
-              class="text-xs font-semibold text-emerald-700 uppercase tracking-wider"
-              >Transparência em números</span
-            >
-            <h1 class="text-2xl font-bold text-slate-900">
-              Uma visão de como a cidade está.
-            </h1>
-            <p class="text-xs text-gray-500 mt-1">
-              Distribuição e evolução das ocorrências registradas na plataforma
-            </p>
+          <div
+            class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
+          >
+            <div>
+              <span
+                class="text-xs font-semibold text-emerald-700 uppercase tracking-wider"
+                >Transparência em números</span
+              >
+              <h1 class="text-2xl font-bold text-slate-900">
+                Uma visão de como a cidade está.
+              </h1>
+              <p class="text-xs text-gray-500 mt-1">
+                Distribuição e evolução das ocorrências registradas na
+                plataforma
+              </p>
+            </div>
+            <div class="flex flex-col items-start gap-1 sm:items-end">
+              <button
+                type="button"
+                [disabled]="exportingPdf()"
+                [attr.aria-busy]="exportingPdf()"
+                (click)="exportPdf()"
+                class="min-h-11 rounded-lg border border-emerald-700 px-4 py-2 text-sm font-medium text-emerald-700 transition hover:bg-emerald-50 disabled:opacity-50"
+              >
+                {{ exportingPdf() ? 'Gerando PDF...' : 'Exportar PDF' }}
+              </button>
+              @if (exportError()) {
+                <p
+                  id="exportar-pdf-erro"
+                  role="alert"
+                  class="text-xs text-red-600"
+                >
+                  {{ exportError() }}
+                </p>
+              }
+            </div>
           </div>
 
           <!-- Barra de Filtros -->
@@ -133,13 +158,40 @@ export class EstatisticasPageComponent implements OnInit {
   readonly loading = signal(false);
   readonly statisticsError = signal('');
   readonly regionsError = signal('');
+  readonly appliedFilters = signal<OccurrenceStatisticsFilters>({});
+  readonly exportingPdf = signal(false);
+  readonly exportError = signal('');
 
   ngOnInit() {
     this.loadRegions();
     this.loadStatistics();
   }
 
+  exportPdf() {
+    if (this.exportingPdf()) return;
+    this.exportingPdf.set(true);
+    this.exportError.set('');
+    this.statisticsApi.exportPdf(this.appliedFilters()).subscribe({
+      next: pdf => {
+        const url = URL.createObjectURL(pdf);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'estatisticas.pdf';
+        link.click();
+        URL.revokeObjectURL(url);
+        this.exportingPdf.set(false);
+      },
+      error: () => {
+        this.exportError.set(
+          'Não foi possível exportar o PDF. Tente novamente.',
+        );
+        this.exportingPdf.set(false);
+      },
+    });
+  }
+
   loadStatistics(filters: OccurrenceStatisticsFilters = {}) {
+    this.appliedFilters.set(filters);
     this.loading.set(true);
     this.statisticsError.set('');
     this.statistics.set(null);

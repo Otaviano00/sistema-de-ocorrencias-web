@@ -52,6 +52,44 @@ describe('EstatisticasApiService', () => {
     });
   });
 
+  it('downloads the statistics PDF with the selected filters as a blob', () => {
+    const pdf = new Blob(['%PDF-1.3'], {type: 'application/pdf'});
+    let result: Blob | undefined;
+
+    service
+      .exportPdf({
+        from: '2026-11-01',
+        to: '2026-11-30',
+        regionId: 7,
+        status: 'CONCLUDED',
+      })
+      .subscribe(value => (result = value));
+
+    const request = http.expectOne(
+      request =>
+        request.url === 'https://api.example.test/occurrences/statistics/pdf' &&
+        request.params.get('from') === '2026-11-01' &&
+        request.params.get('to') === '2026-11-30' &&
+        request.params.get('regionId') === '7' &&
+        request.params.get('status') === 'CONCLUDED',
+    );
+    expect(request.request.method).toBe('GET');
+    expect(request.request.responseType).toBe('blob');
+    request.flush(pdf);
+    expect(result).toBe(pdf);
+  });
+
+  it('downloads the unfiltered statistics PDF without query params', () => {
+    service.exportPdf().subscribe();
+
+    const request = http.expectOne(
+      'https://api.example.test/occurrences/statistics/pdf',
+    );
+    expect(request.request.params.keys()).toEqual([]);
+    expect(request.request.responseType).toBe('blob');
+    request.flush(new Blob(['%PDF-1.3'], {type: 'application/pdf'}));
+  });
+
   it('omits empty filters', () => {
     service.getStatistics().subscribe();
 

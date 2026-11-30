@@ -1,6 +1,7 @@
 import {Component, computed, inject, input, signal} from '@angular/core';
 import {AcompanhamentosApiService} from '../../../../core/services/acompanhamentos-api.service';
 import {apiErrorMessage} from '../../../../core/http/api-error';
+import {OccurrencePhotoComponent} from '../../../../shared/components/occurrence-photo/occurrence-photo.component';
 import {
   OCCURRENCE_STATUS_LABEL,
   OccurrenceDetail,
@@ -8,6 +9,7 @@ import {
 
 @Component({
   selector: 'app-occurrence-detail',
+  imports: [OccurrencePhotoComponent],
   template: `
     @let occurrence = ocorrencia();
     <div
@@ -27,6 +29,10 @@ import {
             >{{ statusLabel() }}</span
           >
         </div>
+        <app-occurrence-photo
+          [occurrenceId]="occurrence.id"
+          [cover]="occurrence.cover"
+        />
         <dl>
           <div class="mb-6">
             <dt class="mb-1 text-xs font-bold text-gray-500 uppercase">

@@ -40,13 +40,25 @@ export class EstatisticasApiService {
   private readonly url = `${inject(API_URL)}/occurrences/statistics`;
 
   getStatistics(filters: OccurrenceStatisticsFilters = {}) {
+    return this.http.get<OccurrenceStatistics>(this.url, {
+      params: this.toParams(filters),
+    });
+  }
+
+  exportPdf(filters: OccurrenceStatisticsFilters = {}) {
+    return this.http.get(`${this.url}/pdf`, {
+      params: this.toParams(filters),
+      responseType: 'blob',
+    });
+  }
+
+  private toParams(filters: OccurrenceStatisticsFilters) {
     let params = new HttpParams();
     if (filters.from) params = params.set('from', filters.from);
     if (filters.to) params = params.set('to', filters.to);
     if (filters.regionId !== undefined)
       params = params.set('regionId', filters.regionId);
     if (filters.status) params = params.set('status', filters.status);
-
-    return this.http.get<OccurrenceStatistics>(this.url, {params});
+    return params;
   }
 }

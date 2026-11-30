@@ -791,4 +791,143 @@ describe('RegistrarOcorrenciaPageComponent', () => {
       expect(element().textContent).toContain('Selecione uma categoria.');
     });
   });
+
+  describe('foto da ocorrência', () => {
+    const createObjectURL = vi.fn();
+    const revokeObjectURL = vi.fn();
+
+    beforeEach(() => {
+      let next = 0;
+      createObjectURL
+        .mockReset()
+        .mockImplementation(() => `blob:foto-${++next}`);
+      revokeObjectURL.mockReset();
+      vi.stubGlobal(
+        'URL',
+        Object.assign(URL, {createObjectURL, revokeObjectURL}),
+      );
+    });
+
+    afterEach(() => vi.unstubAllGlobals());
+
+    async function settle() {
+      for (let i = 0; i < 10; i++) {
+        await Promise.resolve();
+      }
+      fixture.detectChanges();
+    }
+
+    function selectFile(file: File) {
+      const input = element().querySelector<HTMLInputElement>('#occ-foto');
+      if (!input) {
+        throw new Error('Campo de foto não encontrado');
+      }
+      Object.defineProperty(input, 'files', {
+        value: [file],
+        configurable: true,
+      });
+      input.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+    }
+
+    function photoAlert(): HTMLElement | null {
+      return element().querySelector<HTMLElement>('#occ-foto-erro');
+    }
+
+    async function confirmWithPhoto() {
+      component.titulo.set('Buraco na via');
+      component.descricao.set('Próximo ao semáforo.');
+      component.openConfirmModal(new Event('submit'));
+      fixture.detectChanges();
+      component.confirmRegistration();
+    }
+
+    it('envia a foto escolhida junto com o registro', async () => {
+      fixture.detectChanges();
+      await settle();
+      const photo = new File(['png'], 'buraco.png', {type: 'image/png'});
+
+      selectFile(photo);
+
+      expect(element().textContent).toContain('buraco.png');
+      expect(
+        element().querySelector<HTMLImageElement>('img[alt="buraco.png"]')?.src,
+      ).toContain('blob:foto-1');
+
+      await confirmWithPhoto();
+
+      expect(ocorrenciasApi.create).toHaveBeenCalledExactlyOnceWith({
+        title: 'Buraco na via',
+        description: 'Próximo ao semáforo.',
+        latitude: -15.7939,
+        longitude: -47.8828,
+        categoryId: 3,
+        image: photo,
+      });
+    });
+
+    it('recusa arquivos que não são PNG, JPG ou WEBP', async () => {
+      fixture.detectChanges();
+      await settle();
+
+      selectFile(new File(['%PDF'], 'laudo.pdf', {type: 'application/pdf'}));
+
+      expect(photoAlert()?.getAttribute('role')).toBe('alert');
+      expect(photoAlert()?.textContent?.trim()).toBe(
+        'Envie uma imagem PNG, JPG ou WEBP.',
+      );
+      expect(component.photo()).toBeNull();
+      expect(createObjectURL).not.toHaveBeenCalled();
+    });
+
+    it('recusa imagens maiores que 5 MB', async () => {
+      fixture.detectChanges();
+      await settle();
+
+      selectFile(
+        new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'grande.jpg', {
+          type: 'image/jpeg',
+        }),
+      );
+
+      expect(photoAlert()?.textContent?.trim()).toBe(
+        'A imagem deve ter no máximo 5 MB.',
+      );
+      expect(component.photo()).toBeNull();
+      expect(createObjectURL).not.toHaveBeenCalled();
+    });
+
+    it('remove a foto e envia somente a nova escolha', async () => {
+      fixture.detectChanges();
+      await settle();
+      const first = new File(['png'], 'primeira.png', {type: 'image/png'});
+      const second = new File(['webp'], 'segunda.webp', {type: 'image/webp'});
+
+      selectFile(first);
+      findButton('Remover')?.click();
+      fixture.detectChanges();
+      expect(revokeObjectURL).toHaveBeenCalledWith('blob:foto-1');
+      expect(component.photo()).toBeNull();
+
+      selectFile(second);
+      await confirmWithPhoto();
+
+      expect(ocorrenciasApi.create).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({image: second}),
+      );
+    });
+
+    it('limpa o aviso ao escolher uma imagem válida depois de uma inválida', async () => {
+      fixture.detectChanges();
+      await settle();
+
+      selectFile(new File(['gif'], 'animada.gif', {type: 'image/gif'}));
+      expect(photoAlert()).not.toBeNull();
+
+      selectFile(new File(['jpg'], 'buraco.jpg', {type: 'image/jpeg'}));
+
+      expect(photoAlert()).toBeNull();
+      expect(component.photo()?.file.name).toBe('buraco.jpg');
+    });
+  });
 });
