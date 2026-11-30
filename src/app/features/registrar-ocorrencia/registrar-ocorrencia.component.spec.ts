@@ -291,7 +291,9 @@ describe('RegistrarOcorrenciaPageComponent', () => {
 
     expect(component.registroConfirmado()).toBeNull();
     expect(component.showConfirmModal()).toBe(true);
-    expect(component.registrationError()).toBe('Sessão inválida.');
+    expect(component.registrationError()).toBe(
+      'Sua sessão expirou. Entre novamente.',
+    );
     expect(router.navigate).not.toHaveBeenCalled();
   });
 

@@ -1,4 +1,4 @@
-import {HttpErrorResponse} from '@angular/common/http';
+import {apiErrorMessage} from '../../core/http/api-error';
 import {Component, inject, signal} from '@angular/core';
 import {Router} from '@angular/router';
 import {AuthApiService} from '../../core/services/auth-api.service';
@@ -88,8 +88,6 @@ export class LoginPageComponent {
   }
 
   private message(error: unknown): string {
-    if (error instanceof HttpErrorResponse && error.status === 401)
-      return 'Email ou senha incorretos.';
-    return 'Não foi possível entrar. Tente novamente.';
+    return apiErrorMessage(error, 'Não foi possível entrar. Tente novamente.');
   }
 }

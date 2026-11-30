@@ -121,7 +121,7 @@ describe('CategoriasManagerComponent', () => {
 
   it.each([
     [401, 'Sua sessão expirou. Entre novamente.'],
-    [403, 'Apenas administradores podem alterar categorias.'],
+    [403, 'Você não tem permissão para realizar esta ação.'],
   ])('shows authorization error for HTTP %s', (status, message) => {
     api.create.mockReturnValue(
       throwError(() => new HttpErrorResponse({status, error: {}})),

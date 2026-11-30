@@ -10,6 +10,7 @@ import {
   RegioesApiService,
 } from '../../../../core/services/regioes-api.service';
 import {MonitoramentosApiService} from '../../../../core/services/monitoramentos-api.service';
+import {apiErrorMessage} from '../../../../core/http/api-error';
 
 @Component({
   selector: 'app-novo-monitoramento-card',
@@ -92,11 +93,17 @@ export class NovoMonitoramentoCardComponent implements OnInit {
     this.regionsApi.list().subscribe({
       next: regions =>
         this.regions.set(regions.filter(region => region.isActive)),
-      error: () => this.error.set('Não foi possível carregar as regiões.'),
+      error: error =>
+        this.error.set(
+          apiErrorMessage(error, 'Não foi possível carregar as regiões.'),
+        ),
     });
     this.categoriesApi.listActive().subscribe({
       next: categories => this.categories.set(categories),
-      error: () => this.error.set('Não foi possível carregar as categorias.'),
+      error: error =>
+        this.error.set(
+          apiErrorMessage(error, 'Não foi possível carregar as categorias.'),
+        ),
     });
   }
 
@@ -118,9 +125,11 @@ export class NovoMonitoramentoCardComponent implements OnInit {
           this.categoryId.set(null);
           this.monitoringCreated.emit();
         },
-        error: () => {
+        error: error => {
           this.saving.set(false);
-          this.error.set('Não foi possível ativar o monitoramento.');
+          this.error.set(
+            apiErrorMessage(error, 'Não foi possível ativar o monitoramento.'),
+          );
         },
       });
   }

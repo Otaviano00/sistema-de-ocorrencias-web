@@ -6,7 +6,8 @@ import {
   OcorrenciasApiService,
 } from '../../core/services/ocorrencias-api.service';
 import {SidebarComponent} from '../../shared/components/sidebar/sidebar.component';
-import {AccountMenuComponent} from '../../shared/components/account-menu/account-menu.component';
+import {AppHeaderComponent} from '../../shared/components/app-header/app-header.component';
+import {apiErrorMessage} from '../../core/http/api-error';
 import {ModerationDetailComponent} from './components/moderation-detail/moderation-detail.component';
 import {ModerationMetricsComponent} from './components/moderation-metrics/moderation-metrics.component';
 import {
@@ -21,19 +22,13 @@ import {
     ModerationMetricsComponent,
     PendingTableComponent,
     ModerationDetailComponent,
-    AccountMenuComponent,
+    AppHeaderComponent,
   ],
   template: `
     <div class="flex h-screen bg-gray-50 text-slate-800 overflow-hidden">
       <app-sidebar activeItem="moderacao" />
       <div class="flex-1 flex flex-col min-w-0 overflow-y-auto">
-        <header
-          class="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-8 shrink-0"
-        >
-          <span class="text-sm font-medium"
-            >Plataforma de participação cidadã</span
-          ><app-account-menu />
-        </header>
+        <app-header context="Painel de moderação" />
         <main class="flex-1 p-8 max-w-7xl mx-auto w-full flex flex-col">
           <div class="mb-6">
             <span class="text-xs font-semibold text-emerald-700 uppercase"
@@ -104,7 +99,10 @@ export class ModeracaoPageComponent implements OnInit {
         pending.forEach(marker => this.loadRow(marker));
         if (pending[0]) this.select(pending[0].id);
       },
-      error: () => this.error.set('Não foi possível carregar as ocorrências.'),
+      error: error =>
+        this.error.set(
+          apiErrorMessage(error, 'Não foi possível carregar as ocorrências.'),
+        ),
     });
   }
 
@@ -112,9 +110,14 @@ export class ModeracaoPageComponent implements OnInit {
     this.selectedId.set(id);
     this.api.getById(id).subscribe({
       next: detail => this.detail.set(detail),
-      error: () => {
+      error: error => {
         this.detail.set(null);
-        this.error.set('Não foi possível carregar a ocorrência selecionada.');
+        this.error.set(
+          apiErrorMessage(
+            error,
+            'Não foi possível carregar a ocorrência selecionada.',
+          ),
+        );
       },
     });
   }
@@ -159,9 +162,11 @@ export class ModeracaoPageComponent implements OnInit {
         this.saving.set(false);
         success(occurrence);
       },
-      error: () => {
+      error: error => {
         this.saving.set(false);
-        this.error.set(`Não foi possível ${verb} a ocorrência.`);
+        this.error.set(
+          apiErrorMessage(error, `Não foi possível ${verb} a ocorrência.`),
+        );
       },
     });
   }
@@ -182,8 +187,13 @@ export class ModeracaoPageComponent implements OnInit {
             },
           ].sort((a, b) => b.id - a.id),
         ),
-      error: () =>
-        this.error.set('Não foi possível carregar todos os detalhes.'),
+      error: error =>
+        this.error.set(
+          apiErrorMessage(
+            error,
+            'Não foi possível carregar todos os detalhes.',
+          ),
+        ),
     });
   }
 }

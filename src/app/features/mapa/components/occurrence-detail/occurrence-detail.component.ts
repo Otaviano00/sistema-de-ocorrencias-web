@@ -1,5 +1,6 @@
 import {Component, computed, inject, input, signal} from '@angular/core';
 import {AcompanhamentosApiService} from '../../../../core/services/acompanhamentos-api.service';
+import {apiErrorMessage} from '../../../../core/http/api-error';
 import {
   OCCURRENCE_STATUS_LABEL,
   OccurrenceDetail,
@@ -107,9 +108,14 @@ export class OccurrenceDetailComponent {
         this.following.set(false);
         this.followed.set(true);
       },
-      error: () => {
+      error: error => {
         this.following.set(false);
-        this.error.set('Não foi possível acompanhar esta ocorrência.');
+        this.error.set(
+          apiErrorMessage(
+            error,
+            'Não foi possível acompanhar esta ocorrência.',
+          ),
+        );
       },
     });
   }
