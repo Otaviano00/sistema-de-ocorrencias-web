@@ -4,6 +4,7 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import {TestBed} from '@angular/core/testing';
+import {API_URL} from '../tokens/api-url.token';
 import {RegistroOcorrenciaApiService} from './registro-ocorrencia-api.service';
 
 describe('RegistroOcorrenciaApiService', () => {
@@ -14,7 +15,11 @@ describe('RegistroOcorrenciaApiService', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {provide: API_URL, useValue: '/api'},
+      ],
     });
     service = TestBed.inject(RegistroOcorrenciaApiService);
     http = TestBed.inject(HttpTestingController);
