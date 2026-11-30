@@ -43,6 +43,15 @@ describe('CategoriasApiService', () => {
     request.flush({id: 1, name: 'Iluminação', isActive: true});
   });
 
+  it('changes category availability through its label action', () => {
+    service.setActive(7, false).subscribe();
+
+    const request = http.expectOne('https://api.example.test/categories/7');
+    expect(request.request.method).toBe('PATCH');
+    expect(request.request.body).toEqual({isActive: false});
+    request.flush({id: 7, name: 'Drenagem', isActive: false});
+  });
+
   it('updates a category by id', () => {
     service.update(7, ' Drenagem ').subscribe();
 
