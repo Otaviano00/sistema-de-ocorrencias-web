@@ -49,4 +49,14 @@ describe('OccurrenceDetailComponent', () => {
     );
     expect(photo()?.getAttribute('alt')).toBe('Foto da ocorrência #9');
   });
+
+  it('mostra a foto somente para ocorrências que têm imagem', () => {
+    show({...occurrence, id: 8, cover: null});
+    expect(photo()).toBeNull();
+
+    show(occurrence);
+    expect(photo()?.getAttribute('src')).toBe(
+      'http://api.test/occurrences/9/cover',
+    );
+  });
 });
