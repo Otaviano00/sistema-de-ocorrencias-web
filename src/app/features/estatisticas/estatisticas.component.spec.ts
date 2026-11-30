@@ -2,7 +2,7 @@ import {provideHttpClient} from '@angular/common/http';
 import {provideHttpClientTesting} from '@angular/common/http/testing';
 import {ComponentFixture, TestBed} from '@angular/core/testing';
 import {provideRouter} from '@angular/router';
-import {of} from 'rxjs';
+import {of, Subject} from 'rxjs';
 import {EstatisticasApiService} from '../../core/services/estatisticas-api.service';
 import {RegioesApiService} from '../../core/services/regioes-api.service';
 import {API_URL} from '../../core/tokens/api-url.token';
@@ -83,5 +83,18 @@ describe('EstatisticasPageComponent', () => {
     expect(anchor.href).toBe('blob:estatisticas');
     expect(revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:estatisticas');
     expect(exportButton()?.disabled).toBe(false);
+  });
+
+  it('bloqueia nova exportação enquanto o PDF é gerado', () => {
+    statisticsApi.exportPdf.mockReturnValue(new Subject<Blob>());
+
+    exportButton()?.click();
+    fixture.detectChanges();
+
+    expect(exportButton()?.disabled).toBe(true);
+    expect(exportButton()?.textContent?.trim()).toBe('Gerando PDF...');
+
+    component.exportPdf();
+    expect(statisticsApi.exportPdf).toHaveBeenCalledExactlyOnceWith({});
   });
 });
