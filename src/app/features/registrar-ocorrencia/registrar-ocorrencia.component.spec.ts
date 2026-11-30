@@ -791,4 +791,71 @@ describe('RegistrarOcorrenciaPageComponent', () => {
       expect(element().textContent).toContain('Selecione uma categoria.');
     });
   });
+
+  describe('foto da ocorrência', () => {
+    const createObjectURL = vi.fn();
+    const revokeObjectURL = vi.fn();
+
+    beforeEach(() => {
+      let next = 0;
+      createObjectURL.mockReset().mockImplementation(() => `blob:foto-${++next}`);
+      revokeObjectURL.mockReset();
+      vi.stubGlobal('URL', Object.assign(URL, {createObjectURL, revokeObjectURL}));
+    });
+
+    afterEach(() => vi.unstubAllGlobals());
+
+    async function settle() {
+      for (let i = 0; i < 10; i++) {
+        await Promise.resolve();
+      }
+      fixture.detectChanges();
+    }
+
+    function selectFile(file: File) {
+      const input = element().querySelector<HTMLInputElement>('#occ-foto');
+      if (!input) {
+        throw new Error('Campo de foto não encontrado');
+      }
+      Object.defineProperty(input, 'files', {
+        value: [file],
+        configurable: true,
+      });
+      input.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+    }
+
+    async function confirmWithPhoto() {
+      component.titulo.set('Buraco na via');
+      component.descricao.set('Próximo ao semáforo.');
+      component.openConfirmModal(new Event('submit'));
+      fixture.detectChanges();
+      component.confirmRegistration();
+    }
+
+    it('envia a foto escolhida junto com o registro', async () => {
+      fixture.detectChanges();
+      await settle();
+      const photo = new File(['png'], 'buraco.png', {type: 'image/png'});
+
+      selectFile(photo);
+
+      expect(element().textContent).toContain('buraco.png');
+      expect(
+        element().querySelector<HTMLImageElement>('img[alt="buraco.png"]')
+          ?.src,
+      ).toContain('blob:foto-1');
+
+      await confirmWithPhoto();
+
+      expect(ocorrenciasApi.create).toHaveBeenCalledExactlyOnceWith({
+        title: 'Buraco na via',
+        description: 'Próximo ao semáforo.',
+        latitude: -15.7939,
+        longitude: -47.8828,
+        categoryId: 3,
+        image: photo,
+      });
+    });
+  });
 });
